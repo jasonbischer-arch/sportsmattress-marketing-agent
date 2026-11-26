@@ -1,0 +1,90 @@
+"""Turn the site's live data.json into a compact fact sheet for the writer.
+
+Every number in a post comes from here, so posts never invent stats. Rank 32 means the defense allows the
+most fantasy points at that position (the best matchup for the offense); rank 1 is the toughest.
+"""
+from __future__ import annotations
+
+import requests
+
+from .config import DATA_URL, SITE_URL
+
+POSITIONS = ["QB", "RB", "WR", "TE"]
+FMT = "ppr"
+
+
+def fetch() -> dict:
+    r = requests.get(DATA_URL, timeout=30, headers={"User-Agent": "sportsmattress-marketing-agent"})
+    r.raise_for_status()
+    return r.json()
+
+
+def _matchups(data: dict, pos: str) -> list[dict]:
+    rows = []
+    for row in data["positions"][pos]["rows"]:
+        d = row.get("def") or {}
+        if not row.get("opp") or not d.get("rank"):
+            continue
+        rows.append({
+            "team": row["team"], "players": row["players"], "opp": row["opp"], "away": row["away"], "kick": row.get("kick"),
+            "opp_rank": d["rank"][FMT], "opp_allows_ppg": d["fppg"][FMT],
+            "last_week": d.get("pa") and {"pts": d["pa"]["pts"][FMT], "who": d["pa"].get("who"), "vs": d["pa"].get("vs")},
+        })
+    rows.sort(key=lambda r: -r["opp_rank"])
+    return rows
+
+
+def _usage_risers(data: dict, n: int = 8) -> list[dict]:
+    out = []
+    for p in data["players"]:
+        s, r = p.get("season") or {}, p.get("recent") or {}
+        if p.get("g", 0) < 4 or (p.get("inj") or {}).get("status") in ("IR", "Out"):
+            continue
+        key = "rushShare" if p["pos"] == "RB" else "tgtShare"
+        if p["pos"] == "QB" or s.get(key) is None or r.get(key) is None:
+            continue
+        delta = r[key] - s[key]
+        out.append({"name": p["name"], "pos": p["pos"], "team": p["team"], "opp": p.get("opp"), "metric": key,
+                    "season": round(s[key], 3), "last3": round(r[key], 3), "change": round(delta, 3),
+                    "snap_recent": r.get("snap"), "ppg": p["ppg"].get(FMT), "l3_ppg": (p.get("l3") or {}).get(FMT)})
+    out.sort(key=lambda x: -x["change"])
+    return out[:n]
+
+
+def _hot_cold(data: dict, n: int = 6) -> tuple[list[dict], list[dict]]:
+    pool = []
+    for p in data["players"]:
+        ppg, l3 = p["ppg"].get(FMT), (p.get("l3") or {}).get(FMT)
+        if not ppg or not l3 or p.get("g", 0) < 5 or ppg < 8:
+            continue
+        pool.append({"name": p["name"], "pos": p["pos"], "team": p["team"], "opp": p.get("opp"),
+                     "season_ppg": ppg, "last3_ppg": l3, "diff": round(l3 - ppg, 1)})
+    pool.sort(key=lambda x: -x["diff"])
+    return pool[:n], pool[::-1][:n]
+
+
+def digest(data: dict) -> dict:
+    """The facts the writer may use this week."""
+    teams = data["teams"]
+    slate = sorted(({"team": t, "opp": v.get("opp"), "implied_pts": v.get("implied"), "total": v.get("total"),
+                     "spread": v.get("spread"), "kick": v.get("kick"), "weather": v.get("wx")}
+                    for t, v in teams.items() if v.get("opp") and v.get("implied")), key=lambda g: -(g["implied_pts"] or 0))
+    injuries = [{"name": p["name"], "pos": p["pos"], "team": p["team"], "status": p["inj"].get("status"),
+                 "injury": p["inj"].get("injury")}
+                for p in data["players"] if p.get("inj") and p["inj"].get("status") not in ("IR",) and p.get("depth", 9) <= 2]
+    hot, cold = _hot_cold(data)
+    out = {
+        "season": data["season"], "week": data["week"], "phase": data.get("phase"), "scoring": "PPR", "updated": data["updated"],
+        "site": SITE_URL,
+        "links": {"matchups": SITE_URL + "qb/", "rb": SITE_URL + "rb/", "wr": SITE_URL + "wr/", "te": SITE_URL + "te/",
+                  "start_sit": SITE_URL + "start-sit/", "trade": SITE_URL + "trade/", "players": SITE_URL + "players/",
+                  "schedule": SITE_URL + "schedule/", "teams": SITE_URL + "teams/", "blog": SITE_URL + "blog/"},
+        "rank_note": "opp_rank 32 = defense allows the MOST points at that position (great matchup); 1 = toughest.",
+        "best_matchups": {pos: _matchups(data, pos)[:6] for pos in POSITIONS},
+        "toughest_matchups": {pos: _matchups(data, pos)[-4:] for pos in POSITIONS},
+        "highest_implied_team_totals": slate[:8],
+        "usage_risers": _usage_risers(data),
+        "hot_last_3": hot, "cold_last_3": cold,
+        "injury_watch": injuries[:15],
+    }
+    return out

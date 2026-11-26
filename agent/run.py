@@ -1,0 +1,185 @@
+"""Daily run: plan the week (Mondays, or whenever this week has no plan), post to each social account that's due,
+and write the weekly blog post.
+
+  python -m agent.run                    # normal daily run
+  python -m agent.run --dry-run          # write everything, publish nothing (files go to out/)
+  python -m agent.run --only x,blog      # limit to some channels
+  python -m agent.run --force            # ignore the every-2-days and weekly schedule
+  python -m agent.run --replan           # rebuild this week's plan
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import re
+import traceback
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from . import config, data, db, images, publishers as pub, writer
+
+TZ = ZoneInfo("America/New_York")
+SOCIAL = ["x", "facebook", "instagram", "reddit", "tiktok"]
+CONFIGURED = {"x": pub.x_configured, "facebook": pub.facebook_configured, "instagram": pub.instagram_configured,
+              "reddit": pub.reddit_configured, "tiktok": pub.tiktok_configured, "blog": pub.blog_configured}
+OUT = Path("out")
+summary: list[str] = []
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+    summary.append(line)
+
+
+def is_due(platform: str, today: dt.date) -> bool:
+    last = db.last_success(platform)
+    if last is None:
+        # First posts: stagger the accounts across alternate days so they don't all post at once.
+        return (today.toordinal() + SOCIAL.index(platform)) % config.POST_EVERY_DAYS == 0
+    return (today - last.astimezone(TZ).date()).days >= config.POST_EVERY_DAYS
+
+
+def blog_due(today: dt.date) -> bool:
+    if today.weekday() < config.BLOG_WEEKDAY:
+        return False
+    last = db.last_success("blog")
+    return last is None or (today - last.astimezone(TZ).date()).days >= 6
+
+
+def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> dict:
+    monday = today - dt.timedelta(days=today.weekday())
+    plan = None if replan else db.get_plan(monday)
+    if plan is None:
+        say(f"Planning the week of {monday} (NFL Week {digest['week']})")
+        plan = writer.plan_week(digest, recent).model_dump()
+        db.save_plan(monday, digest["season"], digest["week"], plan)
+        if config.DRY_RUN:
+            OUT.mkdir(exist_ok=True)
+            (OUT / "plan.json").write_text(__import__("json").dumps(plan, indent=2))
+    return plan
+
+
+def today_theme(plan: dict, today: dt.date) -> dict:
+    name = writer.DAYS[today.weekday()]
+    return next((d for d in plan["days"] if d["day"] == name), plan["days"][0])
+
+
+def post_social(platform: str, digest: dict, day: dict, recent: list[dict], today: dt.date) -> None:
+    base = {"platform": platform, "season": digest["season"], "nfl_week": digest["week"], "theme": day["theme"]}
+    post = None
+    try:
+        post = writer.write_social(platform, digest, day, recent)
+        eyebrow = f"Week {digest['week']} · PPR"
+        card = post.card.model_dump()
+        image_url = video = None
+        if platform in ("facebook", "instagram"):
+            png = images.render_card(card, eyebrow)
+            if config.DRY_RUN:
+                OUT.mkdir(exist_ok=True)
+                (OUT / f"{platform}.png").write_bytes(png)
+            else:
+                image_url = db.upload_image(f"{today.isoformat()}/{platform}.png", png)
+        if platform == "tiktok":
+            video = images.render_video(card, eyebrow)
+            if config.DRY_RUN:
+                OUT.mkdir(exist_ok=True)
+                (OUT / "tiktok.mp4").write_bytes(video)
+            else:
+                image_url = db.upload_image(f"{today.isoformat()}/tiktok-cover.png", images.render_card(card, eyebrow))
+
+        if config.DRY_RUN:
+            OUT.mkdir(exist_ok=True)
+            (OUT / f"{platform}.txt").write_text((post.title + "\n\n" if platform == "reddit" else "") + post.text)
+            say(f"- {platform}: dry run, written to out/{platform}.txt")
+            db.log_post({**base, "status": "skipped", "title": post.title, "body": post.text, "error": "dry run"})
+            return
+
+        if platform == "x":
+            ext, url = pub.x_publish(post.text)
+        elif platform == "facebook":
+            ext, url = pub.facebook_publish(post.text, image_url)
+        elif platform == "instagram":
+            ext, url = pub.instagram_publish(post.text, image_url)
+        elif platform == "reddit":
+            ext, url = pub.reddit_publish(post.title, post.text)
+        else:
+            ext, url = pub.tiktok_publish(post.text, video)
+        db.log_post({**base, "status": "posted", "title": post.title, "body": post.text, "url": url, "external_id": ext,
+                     "image_url": image_url})
+        say(f"- {platform}: posted {url}")
+    except Exception as e:  # one platform failing never stops the others
+        traceback.print_exc()
+        db.log_post({**base, "status": "failed", "title": post.title if post else None, "body": post.text if post else None,
+                     "error": f"{type(e).__name__}: {e}"})
+        say(f"- {platform}: FAILED ({type(e).__name__}: {str(e)[:200]})")
+
+
+def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> None:
+    base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": plan["blog"]["angle"]}
+    try:
+        b = writer.write_blog(digest, plan["blog"], recent)
+        slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:60] or f"week-{digest['week']}"
+        filename = f"{today.isoformat()}-{slug}.md"
+        clean = lambda s: s.replace("\n", " ").replace('"', "'")
+        md = (f"---\ntitle: {clean(b.title)}\ndescription: {clean(b.description)}\ndate: {today.isoformat()}\n"
+              f"tags: {', '.join(clean(t) for t in b.tags)}\n---\n{b.markdown.strip()}\n")
+        url = f"{config.SITE_URL}blog/{slug}/"
+        if config.DRY_RUN:
+            OUT.mkdir(exist_ok=True)
+            (OUT / filename).write_text(md)
+            say(f"- blog: dry run, written to out/{filename}")
+            db.log_post({**base, "status": "skipped", "title": b.title, "body": b.description, "url": url, "error": "dry run"})
+            return
+        sha, _ = pub.blog_publish(filename, md, b.title)
+        db.log_post({**base, "status": "posted", "title": b.title, "body": b.description, "url": url, "external_id": sha})
+        say(f"- blog: committed {filename}; live at {url} after the site rebuilds (a few minutes)")
+    except Exception as e:
+        traceback.print_exc()
+        db.log_post({**base, "status": "failed", "error": f"{type(e).__name__}: {e}"})
+        say(f"- blog: FAILED ({type(e).__name__}: {str(e)[:200]})")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--only", default="", help="comma-separated: x,facebook,instagram,reddit,tiktok,blog")
+    ap.add_argument("--force", action="store_true", help="post even if not due")
+    ap.add_argument("--replan", action="store_true")
+    args = ap.parse_args()
+    if args.dry_run:
+        config.DRY_RUN = True
+    only = {s.strip() for s in args.only.split(",") if s.strip()}
+
+    today = dt.datetime.now(TZ).date()
+    digest = data.digest(data.fetch())
+    recent = db.recent_posts()
+    say(f"## Marketing run {today} · NFL Week {digest['week']} ({digest['phase']})" + (" · DRY RUN" if config.DRY_RUN else ""))
+    plan = get_plan(digest, today, recent, args.replan)
+    day = today_theme(plan, today)
+    say(f"Today's theme ({day['pillar']}): {day['theme']}")
+
+    for platform in SOCIAL + ["blog"]:
+        if only and platform not in only:
+            continue
+        if not config.DRY_RUN and not CONFIGURED[platform]():
+            say(f"- {platform}: not connected yet (no credentials), skipped")
+            continue
+        if platform == "blog":
+            if args.force or blog_due(today):
+                post_blog(digest, plan, recent, today)
+            continue
+        if args.force or is_due(platform, today):
+            post_social(platform, digest, day, recent, today)
+        else:
+            say(f"- {platform}: not due today")
+
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write("\n".join(summary) + "\n")
+    if any("FAILED" in s for s in summary):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

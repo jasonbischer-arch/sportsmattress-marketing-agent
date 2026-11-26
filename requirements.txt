@@ -1,0 +1,5 @@
+anthropic==2.14.0
+pydantic>=2.7,<3
+requests>=2.32,<3
+requests-oauthlib>=2.0,<3
+pillow>=11,<13

@@ -1,0 +1,36 @@
+"""Settings, all from environment variables (GitHub Actions secrets and variables)."""
+from __future__ import annotations
+
+import os
+
+
+def env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+SITE_URL = env("SITE_URL", "https://sportsmattress.io/")
+DATA_URL = env("DATA_URL", SITE_URL + "data.json")
+
+MODEL = env("CLAUDE_MODEL", "claude-opus-5-5")
+
+SUPABASE_URL = env("SUPABASE_URL", "https://wwqyqvkuaxchfcunajwt.supabase.co")
+SUPABASE_SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY")
+
+# Blog posts are committed to the site repository; its build publishes them.
+BLOG_REPO = env("BLOG_REPO", "jasonbischer-arch/fantasyfootballmatchups")
+BLOG_BRANCH = env("BLOG_BRANCH", "main")
+BLOG_TOKEN = env("BLOG_REPO_TOKEN")        # fine-grained PAT: Contents read/write on BLOG_REPO only
+BLOG_WEEKDAY = int(env("BLOG_WEEKDAY", "2"))  # 0=Mon ... 2=Wednesday: lands before Thursday Night Football
+
+# How often each social account posts.
+POST_EVERY_DAYS = int(env("POST_EVERY_DAYS", "2"))
+
+# Set DRY_RUN=1 to write everything and log it without publishing anywhere.
+DRY_RUN = env("DRY_RUN") in ("1", "true", "yes")
+
+X = {k: env("X_" + k.upper()) for k in ("api_key", "api_secret", "access_token", "access_secret")}
+REDDIT = {k: env("REDDIT_" + k.upper()) for k in ("client_id", "client_secret", "username", "password", "subreddit")}
+META = {"page_id": env("FB_PAGE_ID"), "page_token": env("FB_PAGE_TOKEN"), "ig_user_id": env("IG_USER_ID"),
+        "graph_version": env("META_GRAPH_VERSION", "v23.0")}
+TIKTOK = {"client_key": env("TIKTOK_CLIENT_KEY"), "client_secret": env("TIKTOK_CLIENT_SECRET"),
+          "refresh_token": env("TIKTOK_REFRESH_TOKEN"), "privacy": env("TIKTOK_PRIVACY", "SELF_ONLY")}

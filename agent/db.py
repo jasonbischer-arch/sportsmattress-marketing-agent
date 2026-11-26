@@ -1,0 +1,87 @@
+"""Supabase access over its REST API (PostgREST and Storage), with the service-role key."""
+from __future__ import annotations
+
+import datetime as dt
+
+import requests
+
+from .config import SUPABASE_SERVICE_KEY, SUPABASE_URL
+
+
+def _h(extra: dict | None = None) -> dict:
+    h = {"apikey": SUPABASE_SERVICE_KEY, "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}"}
+    h.update(extra or {})
+    return h
+
+
+def enabled() -> bool:
+    return bool(SUPABASE_SERVICE_KEY)
+
+
+def _rest(method: str, table: str, params: dict | None = None, json=None, prefer: str = "") -> list:
+    r = requests.request(method, f"{SUPABASE_URL}/rest/v1/{table}", params=params, json=json, timeout=30,
+                         headers=_h({"Prefer": prefer} if prefer else None))
+    r.raise_for_status()
+    return r.json() if r.text else []
+
+
+def log_post(row: dict) -> None:
+    if not enabled():
+        print("[db] (no Supabase key) would log:", {k: row.get(k) for k in ("platform", "status", "url", "error")})
+        return
+    row = {k: v for k, v in row.items() if v is not None}
+    if row.get("error"):
+        row["error"] = str(row["error"])[:1000]
+    _rest("POST", "marketing_posts", json=row, prefer="return=minimal")
+
+
+def recent_posts(limit: int = 30) -> list[dict]:
+    if not enabled():
+        return []
+    return _rest("GET", "marketing_posts", params={"select": "platform,status,title,body,created_at,theme",
+                                                    "order": "created_at.desc", "limit": str(limit)})
+
+
+def last_success(platform: str) -> dt.datetime | None:
+    if not enabled():
+        return None
+    rows = _rest("GET", "marketing_posts", params={"select": "created_at", "platform": f"eq.{platform}",
+                                                    "status": "eq.posted", "order": "created_at.desc", "limit": "1"})
+    return dt.datetime.fromisoformat(rows[0]["created_at"].replace("Z", "+00:00")) if rows else None
+
+
+def get_plan(week_start: dt.date) -> dict | None:
+    if not enabled():
+        return None
+    rows = _rest("GET", "marketing_plans", params={"select": "plan", "week_start": f"eq.{week_start.isoformat()}"})
+    return rows[0]["plan"] if rows else None
+
+
+def save_plan(week_start: dt.date, season: int, week: int, plan: dict) -> None:
+    if not enabled():
+        return
+    _rest("POST", "marketing_plans", json={"week_start": week_start.isoformat(), "season": season, "nfl_week": week, "plan": plan},
+          prefer="resolution=merge-duplicates,return=minimal")
+
+
+def get_token(platform: str) -> dict | None:
+    if not enabled():
+        return None
+    rows = _rest("GET", "marketing_tokens", params={"select": "data", "platform": f"eq.{platform}"})
+    return rows[0]["data"] if rows else None
+
+
+def save_token(platform: str, data: dict) -> None:
+    if not enabled():
+        return
+    _rest("POST", "marketing_tokens", json={"platform": platform, "data": data,
+                                            "updated_at": dt.datetime.now(dt.timezone.utc).isoformat()},
+          prefer="resolution=merge-duplicates,return=minimal")
+
+
+def upload_image(path: str, data: bytes, content_type: str = "image/png") -> str:
+    """Upload to the public 'marketing' bucket and return its public URL."""
+    r = requests.post(f"{SUPABASE_URL}/storage/v1/object/marketing/{path}", data=data, timeout=60,
+                      headers=_h({"Content-Type": content_type, "x-upsert": "true"}))
+    r.raise_for_status()
+    return f"{SUPABASE_URL}/storage/v1/object/public/marketing/{path}"

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Marketing Dashboard · The Sports Mattress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg: #f2f4f8; --surface: #fff; --surface-2: #f6f8fb; --ink: #141c2a; --muted: #5a6680; --line: #dde2ec;
+  --accent: #1f4fa8; --ok: #2e8b5e; --ok-soft: #e2f4ea; --bad: #c0463c; --bad-soft: #fbe6e3; --skip: #8a6d1f; --skip-soft: #fbf1d6;
+  --hdr: #111a2a; --hdr-ink: #eaf1ff;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d131e; --surface: #141c2a; --surface-2: #182233; --ink: #e7edf7; --muted: #9aa6bc; --line: #26314a;
+    --accent: #8fb3ff; --ok: #6fd3a0; --ok-soft: #173326; --bad: #ff8f84; --bad-soft: #3a1d1b; --skip: #e8c66a; --skip-soft: #352c14;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+header { background: var(--hdr); color: var(--hdr-ink); }
+.band { height: 4px; background: linear-gradient(90deg, #e67c73, #f6b26b 35%, #ffd966 60%, #57bb8a); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 16px; flex-wrap: wrap; }
+.word { font: 800 28px/1 var(--display); text-transform: uppercase; letter-spacing: .02em;
+  background: linear-gradient(90deg, #e67c73, #f6b26b 35%, #ffd966 60%, #57bb8a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.head small { display: block; font: 700 14px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: #9aa6bc; margin-top: 6px; }
+.updated { color: #9aa6bc; font-size: 13px; }
+h2 { font: 700 22px/1.1 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 28px 0 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+.kpi, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.kpi { padding: 14px 16px; }
+.kpi b { display: block; font: 800 34px/1 var(--display); }
+.kpi span { color: var(--muted); font-size: 13px; }
+.channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.ch { padding: 14px 16px; }
+.ch h3 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ch p { margin: 0; color: var(--muted); font-size: 13px; }
+.pill { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.posted { background: var(--ok-soft); color: var(--ok); }
+.failed { background: var(--bad-soft); color: var(--bad); }
+.skipped { background: var(--skip-soft); color: var(--skip); }
+.none { background: var(--surface-2); color: var(--muted); }
+.plan { padding: 6px 0; }
+.plan-sum { padding: 8px 16px 12px; color: var(--muted); margin: 0; }
+.day { display: grid; grid-template-columns: 100px 1fr; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.day.today { background: var(--surface-2); }
+.day b { font: 700 16px/1.3 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.day em { font-style: normal; color: var(--muted); font-size: 13px; display: block; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.filters button { font: 600 13px var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.feed { display: grid; gap: 10px; }
+.post { padding: 14px 16px; display: grid; gap: 6px; }
+.post-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.post-top strong { color: var(--ink); font-size: 14px; }
+.post-title { font-weight: 700; }
+.post-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 14px; }
+.post-body.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.post img { max-width: 220px; border-radius: 8px; border: 1px solid var(--line); }
+.err { color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
+.more { border: 0; background: none; color: var(--accent); font: 600 13px var(--body); padding: 0; cursor: pointer; justify-self: start; }
+.empty { padding: 24px 16px; color: var(--muted); text-align: center; }
+footer { color: var(--muted); font-size: 13px; padding: 32px 0 48px; }
+@media (max-width: 560px) { .day { grid-template-columns: 1fr; gap: 2px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="band"></div>
+  <div class="wrap head">
+    <div><div class="word">The Sports Mattress</div><small>Marketing dashboard</small></div>
+    <div class="updated" id="updated">Loading…</div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="kpis" id="kpis" aria-label="Last 7 days"></section>
+  <h2>Channels</h2>
+  <section class="channels" id="channels"></section>
+  <h2 id="planHead">This week's plan</h2>
+  <section class="panel plan" id="plan"><p class="empty">No plan yet. The agent makes one on its first run each week.</p></section>
+  <h2>What went out</h2>
+  <div class="filters" id="filters" role="group" aria-label="Filter by channel"></div>
+  <section class="feed" id="feed"></section>
+</main>
+<footer class="wrap">Posts are written and published by the marketing agent every day at about 8:45am Eastern. This page reads its log and refreshes every 5 minutes.</footer>
+<script>
+const SUPABASE_URL = "https://wwqyqvkuaxchfcunajwt.supabase.co";
+// Public anon key (the same one the website uses). Row level security lets it read only posts and plans.
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3cXlxdmt1YXhjaGZjdW5hand0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTIxMzYsImV4cCI6MjExMTIyODEzNn0.swTtGyHesNC1_35A2XeZWsmSXUHfhpmgeJMb7V1HvN0";
+const CHANNELS = { x: "X", facebook: "Facebook", instagram: "Instagram", reddit: "Reddit", tiktok: "TikTok", blog: "Blog" };
+const EVERY = { x: 2, facebook: 2, instagram: 2, reddit: 2, tiktok: 2, blog: 7 };
+let posts = [], filter = "all";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = d => new Date(d).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const ago = d => { const h = (Date.now() - new Date(d)) / 36e5; return h < 1 ? "just now" : h < 24 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)}d ago`; };
+
+async function get(table, query) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, { headers: { apikey: ANON, Authorization: `Bearer ${ANON}` } });
+  if (!r.ok) throw new Error(`${table}: ${r.status}`);
+  return r.json();
+}
+
+function renderKpis() {
+  const week = posts.filter(p => Date.now() - new Date(p.created_at) < 7 * 864e5);
+  const n = s => week.filter(p => p.status === s).length;
+  const live = new Set(posts.filter(p => p.status === "posted").map(p => p.platform)).size;
+  $("#kpis").innerHTML = [
+    [n("posted"), "posted, last 7 days"], [n("failed"), "failed, last 7 days"],
+    [week.filter(p => p.platform === "blog" && p.status === "posted").length, "blog posts, last 7 days"],
+    [`${live}/6`, "channels live"],
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+function renderChannels() {
+  $("#channels").innerHTML = Object.entries(CHANNELS).map(([k, name]) => {
+    const last = posts.find(p => p.platform === k);
+    const lastOk = posts.find(p => p.platform === k && p.status === "posted");
+    const pill = last ? `<span class="pill ${last.status}">${last.status === "skipped" ? "dry run" : last.status}</span>` : `<span class="pill none">not live yet</span>`;
+    let next = "";
+    if (lastOk) {
+      const due = new Date(lastOk.created_at); due.setDate(due.getDate() + EVERY[k]);
+      next = ` · next ${due.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
+    }
+    return `<div class="panel ch"><h3>${name}${pill}</h3><p>${lastOk ? `Last post ${ago(lastOk.created_at)}${next}` : "No posts yet"}</p></div>`;
+  }).join("");
+}
+
+function renderPlan(row) {
+  if (!row) return;
+  const plan = row.plan, today = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
+  $("#planHead").textContent = `This week's plan · NFL Week ${row.nfl_week}`;
+  $("#plan").innerHTML = `<p class="plan-sum">${esc(plan.summary)}</p>` +
+    plan.days.map(d => `<div class="day${d.day === today ? " today" : ""}"><b>${esc(d.day)}</b><div>${esc(d.theme)}<em>${esc(d.pillar)}</em></div></div>`).join("") +
+    `<div class="day"><b>Blog</b><div>${esc(plan.blog.title)}<em>${esc(plan.blog.angle)}</em></div></div>`;
+}
+
+function renderFilters() {
+  const opts = [["all", "All"], ...Object.entries(CHANNELS), ["failed", "Failed only"]];
+  $("#filters").innerHTML = opts.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("");
+}
+
+function renderFeed() {
+  const list = posts.filter(p => filter === "all" || p.platform === filter || (filter === "failed" && p.status === "failed"));
+  $("#feed").innerHTML = list.length ? list.map(p => {
+    const long = (p.body || "").length > 280;
+    return `<article class="panel post">
+      <div class="post-top"><strong>${CHANNELS[p.platform]}</strong><span class="pill ${p.status}">${p.status === "skipped" ? "dry run" : p.status}</span>
+        <span>${fmt(p.created_at)}</span>${p.nfl_week ? `<span>· Week ${p.nfl_week}</span>` : ""}
+        ${p.url && p.status === "posted" ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">View post ↗</a>` : ""}</div>
+      ${p.title && (p.platform === "reddit" || p.platform === "blog") ? `<div class="post-title">${esc(p.title)}</div>` : ""}
+      ${p.body ? `<p class="post-body${long ? " clamp" : ""}">${esc(p.body)}</p>${long ? `<button class="more" type="button">Show all</button>` : ""}` : ""}
+      ${p.image_url ? `<img src="${esc(p.image_url)}" alt="Image posted with this ${CHANNELS[p.platform]} post" loading="lazy">` : ""}
+      ${p.error && p.status === "failed" ? `<div class="err">${esc(p.error)}</div>` : ""}
+    </article>`;
+  }).join("") : `<div class="panel empty">Nothing here yet.</div>`;
+}
+
+$("#filters").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  filter = b.dataset.f; renderFilters(); renderFeed();
+});
+$("#feed").addEventListener("click", e => {
+  const b = e.target.closest(".more"); if (!b) return;
+  const body = b.previousElementSibling; body.classList.toggle("clamp");
+  b.textContent = body.classList.contains("clamp") ? "Show all" : "Show less";
+});
+
+async function load() {
+  try {
+    const [p, plans] = await Promise.all([
+      get("marketing_posts", "select=*&order=created_at.desc&limit=300"),
+      get("marketing_plans", "select=*&order=week_start.desc&limit=1"),
+    ]);
+    posts = p;
+    renderKpis(); renderChannels(); renderPlan(plans[0]); renderFilters(); renderFeed();
+    $("#updated").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  } catch (err) {
+    $("#updated").textContent = "Couldn't load the log. Retrying in 5 minutes.";
+    console.error(err);
+  }
+}
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
