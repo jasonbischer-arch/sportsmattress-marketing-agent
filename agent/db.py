@@ -111,6 +111,8 @@ def recent_blog_titles(limit: int = 8) -> list[str]:
 
 
 def active_subscribers(only_unwelcomed: bool = False) -> list[dict]:
+    if not enabled():
+        return []
     params = {"select": "id,email,token", "status": "eq.active", "order": "id"}
     if only_unwelcomed:
         params["welcomed_at"] = "is.null"
@@ -118,11 +120,13 @@ def active_subscribers(only_unwelcomed: bool = False) -> list[dict]:
 
 
 def mark_welcomed(ids: list[int]) -> None:
-    if ids:
+    if ids and enabled():
         _rest("PATCH", "subscribers", params={"id": f"in.({','.join(map(str, ids))})"},
               json={"welcomed_at": dt.datetime.now(dt.timezone.utc).isoformat()}, prefer="return=minimal")
 
 
 def latest_blog_post() -> dict | None:
+    if not enabled():
+        return None
     rows = _rest("GET", "posts", params={"select": "title,slug", "status": "eq.published", "order": "published_at.desc", "limit": "1"})
     return rows[0] if rows else None
