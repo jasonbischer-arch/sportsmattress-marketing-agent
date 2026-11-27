@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import anthropic
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .config import MODEL
 
@@ -76,18 +76,23 @@ class BlogPost(BaseModel):
 
 # ------------------------------------------------------------------ calls
 
-def _parse(prompt: str, schema: type[BaseModel], effort: str = "medium", max_tokens: int = 16000):
-    resp = client.messages.parse(
-        model=MODEL,
-        max_tokens=max_tokens,
-        system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-        messages=[{"role": "user", "content": prompt}],
-        output_format=schema,
-        output_config={"effort": effort},
-        # If a safety classifier declines, retry on a fallback model inside the same call.
-        extra_headers={"anthropic-beta": "server-side-fallback-2026-07-01"},
-        extra_body={"fallbacks": "default"},
-    )
+def _parse(prompt: str, schema: type[BaseModel], effort: str = "medium", max_tokens: int = 64000):
+    # Streaming lets us give the model plenty of room (reasoning + a long post) without HTTP timeouts.
+    try:
+        with client.messages.stream(
+            model=MODEL,
+            max_tokens=max_tokens,
+            system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": prompt}],
+            output_format=schema,
+            output_config={"effort": effort},
+            # If a safety classifier declines, retry on a fallback model inside the same call.
+            extra_headers={"anthropic-beta": "server-side-fallback-2026-07-01"},
+            extra_body={"fallbacks": "default"},
+        ) as stream:
+            resp = stream.get_final_message()
+    except ValidationError as e:
+        raise RuntimeError(f"Model output wasn't complete JSON (likely cut off): {str(e)[:200]}") from None
     if resp.stop_reason == "refusal":
         raise RuntimeError(f"Model declined: {getattr(resp.stop_details, 'category', None)}")
     if resp.stop_reason == "max_tokens" or resp.parsed_output is None:
@@ -176,7 +181,7 @@ def write_blog(digest: dict, plan: dict, recent: list[dict], past_blogs: list[st
               "cover games that haven't kicked off.\n"
               "- Don't repeat the title or angle of a past blog post.\n"
               "- Fill in the chart graphic with the post's key numbers and say which ## heading it goes under.")
-    post = _parse(prompt, BlogPost, effort="high", max_tokens=16000)
+    post = _parse(prompt, BlogPost, effort="high")
     if len(post.title) > 70:
         post.title = _parse(f"Shorten this blog title to at most 65 characters, keeping the main search phrase first:\n"
                             f"{post.title}", ShortTitle, effort="low").title
