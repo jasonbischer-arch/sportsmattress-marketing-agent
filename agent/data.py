@@ -5,9 +5,14 @@ most fantasy points at that position (the best matchup for the offense); rank 1 
 """
 from __future__ import annotations
 
+import datetime as dt
+from zoneinfo import ZoneInfo
+
 import requests
 
 from .config import DATA_URL, SITE_URL
+
+TZ = ZoneInfo("America/New_York")   # kickoff times in data.json are Eastern
 
 POSITIONS = ["QB", "RB", "WR", "TE"]
 FMT = "ppr"
@@ -19,11 +24,21 @@ def fetch() -> dict:
     return r.json()
 
 
+def upcoming(kick: str | None) -> bool:
+    """True if this week's game hasn't kicked off yet (games already played are dropped from the fact sheet)."""
+    if not kick:
+        return False
+    try:
+        return dt.datetime.fromisoformat(kick).replace(tzinfo=TZ) > dt.datetime.now(TZ)
+    except ValueError:
+        return True
+
+
 def _matchups(data: dict, pos: str) -> list[dict]:
     rows = []
     for row in data["positions"][pos]["rows"]:
         d = row.get("def") or {}
-        if not row.get("opp") or not d.get("rank"):
+        if not row.get("opp") or not d.get("rank") or not upcoming(row.get("kick")):
             continue
         rows.append({
             "team": row["team"], "players": row["players"], "opp": row["opp"], "away": row["away"], "kick": row.get("kick"),
@@ -44,7 +59,8 @@ def _usage_risers(data: dict, n: int = 8) -> list[dict]:
         if p["pos"] == "QB" or s.get(key) is None or r.get(key) is None:
             continue
         delta = r[key] - s[key]
-        out.append({"name": p["name"], "pos": p["pos"], "team": p["team"], "opp": p.get("opp"), "metric": key,
+        out.append({"name": p["name"], "pos": p["pos"], "team": p["team"],
+                    "opp": p.get("opp") if upcoming(p.get("kick")) else None, "metric": key,
                     "season": round(s[key], 3), "last3": round(r[key], 3), "change": round(delta, 3),
                     "snap_recent": r.get("snap"), "ppg": p["ppg"].get(FMT), "l3_ppg": (p.get("l3") or {}).get(FMT)})
     out.sort(key=lambda x: -x["change"])
@@ -57,7 +73,8 @@ def _hot_cold(data: dict, n: int = 6) -> tuple[list[dict], list[dict]]:
         ppg, l3 = p["ppg"].get(FMT), (p.get("l3") or {}).get(FMT)
         if not ppg or not l3 or p.get("g", 0) < 5 or ppg < 8:
             continue
-        pool.append({"name": p["name"], "pos": p["pos"], "team": p["team"], "opp": p.get("opp"),
+        pool.append({"name": p["name"], "pos": p["pos"], "team": p["team"],
+                     "opp": p.get("opp") if upcoming(p.get("kick")) else None,
                      "season_ppg": ppg, "last3_ppg": l3, "diff": round(l3 - ppg, 1)})
     pool.sort(key=lambda x: -x["diff"])
     return pool[:n], pool[::-1][:n]
@@ -68,13 +85,17 @@ def digest(data: dict) -> dict:
     teams = data["teams"]
     slate = sorted(({"team": t, "opp": v.get("opp"), "implied_pts": v.get("implied"), "total": v.get("total"),
                      "spread": v.get("spread"), "kick": v.get("kick"), "weather": v.get("wx")}
-                    for t, v in teams.items() if v.get("opp") and v.get("implied")), key=lambda g: -(g["implied_pts"] or 0))
+                    for t, v in teams.items() if v.get("opp") and v.get("implied") and upcoming(v.get("kick"))), key=lambda g: -(g["implied_pts"] or 0))
     injuries = [{"name": p["name"], "pos": p["pos"], "team": p["team"], "status": p["inj"].get("status"),
                  "injury": p["inj"].get("injury")}
-                for p in data["players"] if p.get("inj") and p["inj"].get("status") not in ("IR",) and p.get("depth", 9) <= 2]
+                for p in data["players"] if p.get("inj") and p["inj"].get("status") not in ("IR",) and p.get("depth", 9) <= 2
+                and upcoming(p.get("kick"))]
     hot, cold = _hot_cold(data)
     out = {
         "season": data["season"], "week": data["week"], "phase": data.get("phase"), "scoring": "PPR", "updated": data["updated"],
+        "now_eastern": dt.datetime.now(TZ).strftime("%A %Y-%m-%d %H:%M"),
+        "note": "Only games that haven't kicked off yet are listed. Never write about a game that has already been played "
+                "as if it's upcoming. opp is null when the player's game this week is already over.",
         "site": SITE_URL,
         "links": {"matchups": SITE_URL + "qb/", "rb": SITE_URL + "rb/", "wr": SITE_URL + "wr/", "te": SITE_URL + "te/",
                   "start_sit": SITE_URL + "start-sit/", "trade": SITE_URL + "trade/", "players": SITE_URL + "players/",

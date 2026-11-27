@@ -61,7 +61,7 @@ class SocialPost(BaseModel):
 
 
 class BlogPost(BaseModel):
-    title: str
+    title: str = Field(description="SEO title, 45-65 characters, main search phrase first")
     slug: str = Field(description="lowercase-words-with-hyphens, max 60 chars")
     description: str = Field(description="Meta description, 140-160 characters")
     tags: list[str]
@@ -154,6 +154,15 @@ def write_blog(digest: dict, plan: dict, recent: list[dict]) -> BlogPost:
               "Requirements: 900-1400 words of Markdown. Use H2 sections (##), at least one Markdown table of numbers "
               "from the fact sheet, and concrete start/sit or roster advice in each section. Link to the relevant "
               "sportsmattress.io pages inline (2-4 links total, full URLs). Write for search: put the main phrase "
-              "(e.g. 'Week 12 fantasy football matchups') in the title, the first paragraph and one H2. End with a short "
+              "(e.g. 'Week 12 fantasy football matchups') at the start of a title of at most 65 characters, in the first "
+              "paragraph and in one H2. Only cover games that haven't kicked off yet. End with a short "
               "'Bottom line' section. Every number must come from the fact sheet.")
-    return _parse(prompt, BlogPost, effort="high", max_tokens=16000)
+    post = _parse(prompt, BlogPost, effort="high", max_tokens=16000)
+    if len(post.title) > 70:
+        post.title = _parse(f"Shorten this blog title to at most 65 characters, keeping the main search phrase first:\n"
+                            f"{post.title}", ShortTitle, effort="low").title
+    return post
+
+
+class ShortTitle(BaseModel):
+    title: str
