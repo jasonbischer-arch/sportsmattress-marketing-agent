@@ -124,7 +124,10 @@ def plan_week(digest: dict, recent: list[dict], past_blogs: list[str] | None = N
               "must stand on its own. Also plan this week's blog post: pick a format from the brand guide's blog formats "
               "that is different from the formats of the last three past blog posts, choose the search phrase fantasy "
               "players are typing this week for that topic, and outline it around the strongest story in the fact sheet. "
-              f"Today is {digest.get('now_eastern')}; only cover games that haven't kicked off.")
+              f"Today is {digest.get('now_eastern')}; only cover games that haven't kicked off. Social posts go out at "
+              "6pm Eastern each day, so build each day's theme around games that kick off after 6pm Eastern on that day "
+              "or later in the week (never a game that starts before 6pm that day), or around angles that don't depend "
+              "on a single game (usage, trades, playoff schedules).")
     return _parse(prompt, WeekPlan, effort="high")
 
 
@@ -146,7 +149,10 @@ PLATFORM_RULES = {
 
 def write_social(platform: str, digest: dict, day: dict, recent: list[dict]) -> SocialPost:
     prompt = (f"{_facts(digest)}\n{_recent(recent)}\n\n"
-              f"Today's theme ({day['pillar']}): {day['theme']}\nLink to use: {day['link']}\n\n"
+              f"Today's theme ({day['pillar']}): {day['theme']}\nLink to use: {day['link']}\n"
+              f"It is {digest.get('now_eastern')} Eastern and this post publishes right away. If the theme is about a "
+              "game that has already kicked off (it won't be in the fact sheet), don't mention that game: write about "
+              "the closest upcoming angle in the fact sheet that fits the same pillar instead.\n\n"
               f"Write today's post for {PLATFORM_RULES[platform]}\n\n"
               "Also fill in the image card: a headline, a subhead and 3-6 rows of the key numbers from the fact sheet, "
               "with tone 1 for great matchups / rising usage and 0 for tough ones.")
