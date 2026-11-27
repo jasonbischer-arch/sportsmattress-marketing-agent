@@ -97,3 +97,10 @@ def insert_blog_post(row: dict) -> dict:
     """Add a post to the site's blog (bypasses RLS with the service key). Returns the inserted row."""
     rows = _rest("POST", "posts", json=row, prefer="return=representation")
     return rows[0]
+
+
+def recent_blog_titles(limit: int = 8) -> list[str]:
+    if not enabled():
+        return []
+    rows = _rest("GET", "posts", params={"select": "title", "order": "created_at.desc", "limit": str(limit)})
+    return [r["title"] for r in rows]

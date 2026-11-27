@@ -46,3 +46,28 @@ They want a quick, confident answer and the number behind it.
   this week, using this week's numbers.
 - **Playoff prep** (from about Week 11) — Weeks 15–17 strength of schedule.
 - **Off-season** — final defense rankings, season leaders, keeper and dynasty trade value.
+
+## Writing like a person (blog especially)
+Readers should feel a sharp fantasy player wrote this, not a template.
+- Vary sentence length. Mix a few short punchy lines with longer ones that explain the why.
+- Take a position. "I'd start him" or "We're fading this one," with the number that backs it up. Hedge only when the
+  data really is split, and say why.
+- Write to the reader ("you", "your league") and as the site ("we"). Use contractions.
+- Open with the most interesting thing in the data, not a definition or a scene-setter.
+- Use specific names, numbers and matchups in every paragraph. Cut any sentence that would fit any week of any season.
+- Banned phrases and habits: "In conclusion", "Let's dive in", "buckle up", "without further ado", "it's important to
+  note", "in today's fast-paced", "navigate", "landscape", "unleash", "game-changer", "a testament to", rhetorical
+  question openers, em dashes (use commas, colons or periods), lists of exactly three adjectives, and a closing line that
+  restates the whole article.
+- Don't invent anecdotes, quotes, league stories or personal experiences.
+
+## Blog formats (rotate; never repeat one of the last three posts' formats)
+1. **Matchups guide**: best and worst matchups by position for the week ("Week N fantasy football matchups").
+2. **Waiver wire and usage risers**: whose snap, target or rush share is climbing ("Week N waiver wire pickups").
+3. **Buy low, sell high**: hot and cold players vs season average, with trade advice ("fantasy football buy low sell high Week N").
+4. **Start/sit debates**: 5-8 close calls settled with the numbers ("Week N start sit").
+5. **Fantasy playoffs prep**: Weeks 15-17 strength of schedule, who to target now ("fantasy playoff schedule").
+6. **Shootout and game environment**: implied totals, pace, pass rates, weather ("Week N best games for fantasy").
+7. **Injury fallout**: who gains when starters sit ("Week N injury replacements fantasy").
+8. **Deep dive on one team or position**: e.g. the RB committee landscape, TE streaming plan, QB streamers.
+In the off-season: final defense rankings, season leaders, keeper and dynasty value, next season's schedule.

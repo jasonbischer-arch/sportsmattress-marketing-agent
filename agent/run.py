@@ -41,10 +41,12 @@ def is_due(platform: str, today: dt.date) -> bool:
 
 
 def blog_due(today: dt.date) -> bool:
-    if today.weekday() < config.BLOG_WEEKDAY:
+    """One post a week, on BLOG_WEEKDAY (or the first run after it, if that day's run failed)."""
+    target = today - dt.timedelta(days=today.weekday()) + dt.timedelta(days=config.BLOG_WEEKDAY)
+    if today < target:
         return False
     last = db.last_success("blog")
-    return last is None or (today - last.astimezone(TZ).date()).days >= 6
+    return last is None or last.astimezone(TZ).date() < target
 
 
 def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> dict:
@@ -52,7 +54,7 @@ def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> 
     plan = None if replan else db.get_plan(monday)
     if plan is None:
         say(f"Planning the week of {monday} (NFL Week {digest['week']})")
-        plan = writer.plan_week(digest, recent).model_dump()
+        plan = writer.plan_week(digest, recent, db.recent_blog_titles()).model_dump()
         db.save_plan(monday, digest["season"], digest["week"], plan)
         if config.DRY_RUN:
             OUT.mkdir(exist_ok=True)
@@ -115,12 +117,29 @@ def post_social(platform: str, digest: dict, day: dict, recent: list[dict], toda
         say(f"- {platform}: FAILED ({type(e).__name__}: {str(e)[:200]})")
 
 
+def insert_image(md: str, heading: str, image_md: str) -> str:
+    """Put the chart right after the paragraph that follows the named ## heading (or after the intro)."""
+    lines = md.split("\n")
+    want = heading.strip().lstrip("#").strip().lower()
+    idx = next((i for i, l in enumerate(lines) if l.startswith("## ") and l[3:].strip().lower() == want), None)
+    if idx is None:
+        idx = next((i for i, l in enumerate(lines) if l.startswith("## ")), 0) - 1
+    j = idx + 1
+    while j < len(lines) and not lines[j].strip():
+        j += 1
+    while j < len(lines) and lines[j].strip() and not lines[j].startswith(("#", "|", "-", "*")):
+        j += 1
+    return "\n".join(lines[:j] + ["", image_md, ""] + lines[j:])
+
+
 def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> None:
     base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": plan["blog"]["angle"]}
     try:
-        b = writer.write_blog(digest, plan["blog"], recent)
+        b = writer.write_blog(digest, plan["blog"], recent, db.recent_blog_titles())
         slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:70] or f"week-{digest['week']}"
-        cover = images.render_cover(b.cover_headline, f"Week {digest['week']} · {digest['season']}")
+        eyebrow = f"Week {digest['week']} · {digest['season']}"
+        cover = images.render_cover(b.cover_headline, eyebrow)
+        chart = images.render_card(b.chart.model_dump(), f"Week {digest['week']} · PPR")
         row = {"slug": slug, "title": b.title[:140], "excerpt": b.description[:300], "body_md": b.markdown.strip()[:60000],
                "tags": [t[:40] for t in b.tags][:8], "status": config.BLOG_STATUS, "author_name": config.BLOG_AUTHOR,
                "published_at": dt.datetime.now(dt.timezone.utc).isoformat() if config.BLOG_STATUS == "published" else None}
@@ -128,10 +147,13 @@ def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> N
             OUT.mkdir(exist_ok=True)
             (OUT / f"blog-{slug}.md").write_text(f"# {b.title}\n\n_{b.description}_\n\nTags: {', '.join(b.tags)}\n\n{b.markdown}")
             (OUT / "blog-cover.png").write_bytes(cover)
+            (OUT / "blog-chart.png").write_bytes(chart)
             say(f"- blog: dry run, written to out/blog-{slug}.md")
             db.log_post({**base, "status": "skipped", "title": b.title, "body": b.description, "error": "dry run"})
             return
         row["cover_url"] = db.upload_image(f"blog/{today.isoformat()}-{slug}.png", cover)
+        chart_url = db.upload_image(f"blog/{today.isoformat()}-{slug}-chart.png", chart)
+        row["body_md"] = insert_image(row["body_md"], b.chart_after_heading, f"![{b.chart_alt}]({chart_url})")
         post_id, url = pub.blog_publish(row)
         db.log_post({**base, "status": "posted", "title": b.title, "body": b.description, "url": url, "external_id": post_id,
                      "image_url": row["cover_url"]})

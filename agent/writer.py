@@ -31,6 +31,8 @@ class DayPlan(BaseModel):
 
 
 class BlogPlan(BaseModel):
+    format: str = Field(description="Which blog format from the brand guide (name it)")
+    keyword: str = Field(description="Main search phrase the post targets, e.g. 'week 13 waiver wire pickups'")
     title: str
     angle: str
     outline: list[str]
@@ -66,6 +68,9 @@ class BlogPost(BaseModel):
     description: str = Field(description="Excerpt and meta description, 140-160 characters")
     tags: list[str] = Field(description="3 to 6 short tags")
     cover_headline: str = Field(description="Max 6 words for the cover image, e.g. 'Week 13 matchups to target'")
+    chart: Card = Field(description="In-article graphic summarizing the post's key numbers (3-6 rows)")
+    chart_after_heading: str = Field(description="Exact text of the ## heading the graphic goes right after")
+    chart_alt: str = Field(description="Alt text for the graphic, describing what it shows")
     markdown: str = Field(description="Body in Markdown, 900-1400 words, starting with an intro paragraph (no H1)")
 
 
@@ -101,14 +106,20 @@ def _recent(recent: list[dict]) -> str:
     return "<recent_posts>\n" + "\n".join(lines) + "\n</recent_posts>"
 
 
-def plan_week(digest: dict, recent: list[dict]) -> WeekPlan:
-    prompt = (f"{_facts(digest)}\n{_recent(recent)}\n\n"
+def _past_blogs(titles: list[str]) -> str:
+    return "<past_blog_posts newest_first>\n" + ("\n".join(f"- {t}" for t in titles) or "none yet") + "\n</past_blog_posts>"
+
+
+def plan_week(digest: dict, recent: list[dict], past_blogs: list[str] | None = None) -> WeekPlan:
+    prompt = (f"{_facts(digest)}\n{_recent(recent)}\n{_past_blogs(past_blogs or [])}\n\n"
               f"Plan this week's marketing for NFL Week {digest['week']} ({digest['season']}, phase: {digest['phase']}). "
               "Give one entry per day, Monday through Sunday, rotating the content pillars so no pillar repeats two days in "
               "a row, and timing them to the fantasy week (waivers and usage early in the week, matchups and start/sit "
               "Wednesday to Saturday, a Sunday-morning last-call). Social accounts post every other day, so each day's theme "
-              "must stand on its own. Also plan one blog post for this week that targets what fantasy players search for "
-              "(for example 'Week N fantasy matchups', 'Week N waiver wire usage risers', 'rest-of-season schedule').")
+              "must stand on its own. Also plan this week's blog post: pick a format from the brand guide's blog formats "
+              "that is different from the formats of the last three past blog posts, choose the search phrase fantasy "
+              "players are typing this week for that topic, and outline it around the strongest story in the fact sheet. "
+              f"Today is {digest.get('now_eastern')}; only cover games that haven't kicked off.")
     return _parse(prompt, WeekPlan, effort="high")
 
 
@@ -148,16 +159,23 @@ def _x_len(text: str) -> int:
     return len(re.sub(r"https?://\S+", "x" * 23, text))
 
 
-def write_blog(digest: dict, plan: dict, recent: list[dict]) -> BlogPost:
-    prompt = (f"{_facts(digest)}\n{_recent(recent)}\n\n"
-              f"Write this week's blog post.\nPlanned title: {plan['title']}\nAngle: {plan['angle']}\n"
-              f"Outline: {json.dumps(plan['outline'])}\n\n"
-              "Requirements: 900-1400 words of Markdown. Use H2 sections (##), at least one Markdown table of numbers "
-              "from the fact sheet, and concrete start/sit or roster advice in each section. Link to the relevant "
-              "sportsmattress.io pages inline (2-4 links total, full URLs). Write for search: put the main phrase "
-              "(e.g. 'Week 12 fantasy football matchups') at the start of a title of at most 65 characters, in the first "
-              "paragraph and in one H2. Only cover games that haven't kicked off yet. End with a short "
-              "'Bottom line' section. Every number must come from the fact sheet.")
+def write_blog(digest: dict, plan: dict, recent: list[dict], past_blogs: list[str] | None = None) -> BlogPost:
+    prompt = (f"{_facts(digest)}\n{_recent(recent)}\n{_past_blogs(past_blogs or [])}\n\n"
+              f"Write this week's blog post.\nFormat: {plan.get('format', '')}\nTarget search phrase: {plan.get('keyword', '')}\n"
+              f"Planned title: {plan['title']}\nAngle: {plan['angle']}\nOutline: {json.dumps(plan['outline'])}\n\n"
+              "Requirements:\n"
+              "- 900-1400 words of Markdown, written like a person (follow 'Writing like a person' in the brand guide).\n"
+              "- SEO: the target search phrase at the start of a title of at most 65 characters, in the first 100 words, "
+              "and in one ## heading. Use 4-7 ## headings that read like things people search for. Excerpt 140-160 "
+              "characters that makes someone want to click.\n"
+              "- Include at least one Markdown table of numbers from the fact sheet.\n"
+              "- 2-4 inline links to the relevant sportsmattress.io pages (full URLs), worked naturally into sentences.\n"
+              "- End with a short FAQ section (## heading with 'FAQ' in it) of 2-3 questions people search, each answered "
+              "in 1-2 sentences with a number.\n"
+              "- Concrete start/sit, waiver or trade advice throughout. Every number must come from the fact sheet. Only "
+              "cover games that haven't kicked off.\n"
+              "- Don't repeat the title or angle of a past blog post.\n"
+              "- Fill in the chart graphic with the post's key numbers and say which ## heading it goes under.")
     post = _parse(prompt, BlogPost, effort="high", max_tokens=16000)
     if len(post.title) > 70:
         post.title = _parse(f"Shorten this blog title to at most 65 characters, keeping the main search phrase first:\n"
