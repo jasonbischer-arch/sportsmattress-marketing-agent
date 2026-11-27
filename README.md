@@ -7,6 +7,8 @@ Runs the marketing for [sportsmattress.io](https://sportsmattress.io/) every day
 | **Every day, 6pm Eastern** | Reads the site's live `data.json`, then posts to each social account that's due. |
 | **Monday** (or the first run of any week) | Plans the week: a theme for each day, rotating content pillars, plus the week's blog topic. |
 | **Every 2 days, per account** | X, Facebook, Instagram, Reddit and TikTok each get a post. First posts are staggered so they don't all land on the same day. |
+| **Every day, 6pm** | Sends a welcome email to anyone who signed up on the site since the last run. |
+| **Saturday, 6pm** (weekly) | Writes and sends the "Sunday cheat sheet" email to every subscriber: best matchups, usage risers, close start/sit calls, injuries, and the week's blog post. |
 | **Wednesday** (weekly) | Writes a 900–1,400 word blog post with a cover image and adds it to the site's blog (the Supabase `posts` table, same as `/write/`). It's live at `sportsmattress.io/blog/<slug>/` right away, and the next site build pre-renders it for search. |
 
 Everything is published automatically. The **dashboard** shows what went out, what failed and why, and this week's plan.
@@ -57,6 +59,17 @@ to review and publish (default `published`), and `BLOG_AUTHOR` for the byline (d
 You can edit, unpublish or delete any agent post in `/write/` like your own.
 
 Then add the platforms you want (any subset).
+
+### Weekly email (Resend)
+Visitors sign up on the site (home page, blog posts, footer); addresses go to the Supabase `subscribers` table.
+1. Create a free account at [resend.com](https://resend.com/) and add the domain **sportsmattress.io** (Domains -> Add).
+   Add the DNS records Resend shows at your domain registrar, then wait for "Verified".
+2. Resend -> API Keys -> create a key with **Sending access**. Add it as secret `RESEND_API_KEY`.
+3. Add variable `MAILING_ADDRESS`: a postal address for the footer (US law requires one in marketing email; a PO box
+   or a virtual mailbox works).
+4. Optional variable `EMAIL_FROM` (default `The Sports Mattress <cheatsheet@sportsmattress.io>`). Replies go to
+   thesportsmattress@gmail.com.
+5. Test: Actions -> Daily marketing run -> Run workflow -> put your address in **test_email**. Only you get it, marked [TEST].
 
 ### 2. X (Twitter)
 1. [developer.x.com](https://developer.x.com/) → create a Project and App. Posting needs a tier that allows `POST /2/tweets`

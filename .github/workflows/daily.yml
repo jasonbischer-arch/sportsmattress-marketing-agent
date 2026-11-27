@@ -27,6 +27,9 @@ on:
         description: "Only check connected accounts (posts nothing)"
         type: boolean
         default: false
+      test_email:
+        description: "Send this week's email only to this address (marked [TEST])"
+        required: false
 
 concurrency:
   group: marketing
@@ -92,13 +95,24 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAILING_ADDRESS: ${{ vars.MAILING_ADDRESS }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
           DRY_RUN: ${{ inputs.dry_run && '1' || vars.DRY_RUN }}
-        run: >
-          python -m agent.run
-          ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
-          ${{ inputs.force && '--force' || '' }}
-          ${{ inputs.replan && '--replan' || '' }}
-          ${{ inputs.check && '--check' || '' }}
+          ONLY: ${{ inputs.only }}
+          TEST_EMAIL: ${{ inputs.test_email }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+          REPLAN: ${{ inputs.replan && '1' || '' }}
+          CHECK: ${{ inputs.check && '1' || '' }}
+        # Inputs reach the command as environment variables, never pasted into the script.
+        run: |
+          args=()
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ -n "$TEST_EMAIL" ] && args+=(--test-email "$TEST_EMAIL")
+          [ -n "$FORCE" ] && args+=(--force)
+          [ -n "$REPLAN" ] && args+=(--replan)
+          [ -n "$CHECK" ] && args+=(--check)
+          python -m agent.run "${args[@]}"
       - name: Keep dry-run output
         if: always()
         uses: actions/upload-artifact@v4

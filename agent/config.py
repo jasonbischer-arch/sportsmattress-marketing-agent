@@ -35,3 +35,10 @@ META = {"page_id": env("FB_PAGE_ID"), "page_token": env("FB_PAGE_TOKEN"), "ig_us
         "graph_version": env("META_GRAPH_VERSION", "v23.0")}
 TIKTOK = {"client_key": env("TIKTOK_CLIENT_KEY"), "client_secret": env("TIKTOK_CLIENT_SECRET"),
           "refresh_token": env("TIKTOK_REFRESH_TOKEN"), "privacy": env("TIKTOK_PRIVACY", "SELF_ONLY")}
+
+# Weekly email (Resend). MAILING_ADDRESS is the sender's postal address; US law requires it in marketing email.
+RESEND_API_KEY = env("RESEND_API_KEY")
+EMAIL_FROM = env("EMAIL_FROM", "The Sports Mattress <cheatsheet@sportsmattress.io>")
+EMAIL_REPLY_TO = env("EMAIL_REPLY_TO", "thesportsmattress@gmail.com")
+MAILING_ADDRESS = env("MAILING_ADDRESS")
+NEWSLETTER_WEEKDAY = int(env("NEWSLETTER_WEEKDAY", "5"))   # 5 = Saturday

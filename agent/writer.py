@@ -194,5 +194,31 @@ def write_blog(digest: dict, plan: dict, recent: list[dict], past_blogs: list[st
     return post
 
 
+class Newsletter(BaseModel):
+    subject: str = Field(description="Max 55 characters, specific and number-led, no clickbait, no emojis")
+    preheader: str = Field(description="Preview text after the subject, max 100 characters")
+    body_md: str = Field(description="The email body in Markdown, 300-500 words")
+
+
+def write_newsletter(digest: dict, plan: dict, recent: list[dict], latest_post: dict | None) -> Newsletter:
+    post = (f"This week's blog post: {latest_post['title']} ({digest['site']}blog/{latest_post['slug']}/)"
+            if latest_post else "No blog post yet this week.")
+    prompt = (f"{_facts(digest)}\n{_recent(recent)}\n\n"
+              f"Write this week's 'Sunday cheat sheet' email. It goes out {digest.get('now_eastern')} Eastern to people "
+              "who signed up on the site. Write like a sharp friend in the league chat (follow 'Writing like a person' in "
+              "the brand guide).\n"
+              f"Week's story: {plan.get('summary', '')}\n{post}\n\n"
+              "Structure, in Markdown with ## headings:\n"
+              "1. One or two sentences on the biggest edge of the week, with its number.\n"
+              "2. '## Best matchups' - one line per position (QB, RB, WR, TE) with the player, opponent and number.\n"
+              "3. '## Usage risers' - 2-3 players whose role is growing, with the share change.\n"
+              "4. '## Close calls' - 2-3 start/sit decisions settled with a number.\n"
+              "5. '## Injury watch' - only if the fact sheet lists relevant injuries.\n"
+              "6. One line linking the blog post if there is one.\n"
+              "Only games that haven't kicked off. Every number from the fact sheet. 300-500 words. Links are full URLs to "
+              "sportsmattress.io. No sign-off line; the footer is added automatically.")
+    return _parse(prompt, Newsletter, effort="high")
+
+
 class ShortTitle(BaseModel):
     title: str

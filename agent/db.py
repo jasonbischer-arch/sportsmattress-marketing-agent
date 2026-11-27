@@ -45,11 +45,13 @@ def recent_posts(limit: int = 30) -> list[dict]:
                                                     "order": "created_at.desc", "limit": str(limit)})
 
 
-def last_success(platform: str) -> dt.datetime | None:
+def last_success(platform: str, title_prefix: str = "") -> dt.datetime | None:
     if not enabled():
         return None
-    rows = _rest("GET", "marketing_posts", params={"select": "created_at", "platform": f"eq.{platform}",
-                                                    "status": "eq.posted", "order": "created_at.desc", "limit": "1"})
+    params = {"select": "created_at", "platform": f"eq.{platform}", "status": "eq.posted", "order": "created_at.desc", "limit": "1"}
+    if title_prefix:
+        params["title"] = f"like.{title_prefix}*"
+    rows = _rest("GET", "marketing_posts", params=params)
     return dt.datetime.fromisoformat(rows[0]["created_at"].replace("Z", "+00:00")) if rows else None
 
 
@@ -106,3 +108,21 @@ def recent_blog_titles(limit: int = 8) -> list[str]:
         return []
     rows = _rest("GET", "posts", params={"select": "title", "order": "created_at.desc", "limit": str(limit)})
     return [r["title"] for r in rows]
+
+
+def active_subscribers(only_unwelcomed: bool = False) -> list[dict]:
+    params = {"select": "id,email,token", "status": "eq.active", "order": "id"}
+    if only_unwelcomed:
+        params["welcomed_at"] = "is.null"
+    return _rest("GET", "subscribers", params=params)
+
+
+def mark_welcomed(ids: list[int]) -> None:
+    if ids:
+        _rest("PATCH", "subscribers", params={"id": f"in.({','.join(map(str, ids))})"},
+              json={"welcomed_at": dt.datetime.now(dt.timezone.utc).isoformat()}, prefer="return=minimal")
+
+
+def latest_blog_post() -> dict | None:
+    rows = _rest("GET", "posts", params={"select": "title,slug", "status": "eq.published", "order": "published_at.desc", "limit": "1"})
+    return rows[0] if rows else None

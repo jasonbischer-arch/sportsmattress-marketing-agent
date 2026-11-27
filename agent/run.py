@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, data, db, images, publishers as pub, writer
+from . import config, data, db, images, mailer, publishers as pub, writer
 
 TZ = ZoneInfo("America/New_York")
 SOCIAL = ["x", "facebook", "instagram", "reddit", "tiktok"]
@@ -166,10 +166,63 @@ def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> N
         say(f"- blog: FAILED ({type(e).__name__}: {str(e)[:200]})")
 
 
+def newsletter_due(today: dt.date) -> bool:
+    target = today - dt.timedelta(days=today.weekday()) + dt.timedelta(days=config.NEWSLETTER_WEEKDAY)
+    if today < target:
+        return False
+    last = db.last_success("email", title_prefix="Weekly:")
+    return last is None or last.astimezone(TZ).date() < target
+
+
+def send_welcomes() -> None:
+    new = db.active_subscribers(only_unwelcomed=True)
+    if not new:
+        return
+    try:
+        n = mailer.send(new, mailer.WELCOME_SUBJECT, "What you'll get every Saturday, plus three tools to bookmark.",
+                        mailer.welcome_body(db.latest_blog_post()))
+        db.mark_welcomed([r["id"] for r in new])
+        db.log_post({"platform": "email", "status": "posted", "title": f"Welcome: {n} new subscriber(s)", "body": mailer.WELCOME_SUBJECT})
+        say(f"- email: welcomed {n} new subscriber(s)")
+    except Exception as e:
+        traceback.print_exc()
+        db.log_post({"platform": "email", "status": "failed", "title": "Welcome", "error": f"{type(e).__name__}: {e}"})
+        say(f"- email (welcome): FAILED ({type(e).__name__}: {str(e)[:200]})")
+
+
+def send_newsletter(digest: dict, plan: dict, recent: list[dict], test_to: str = "") -> None:
+    base = {"platform": "email", "season": digest["season"], "nfl_week": digest["week"], "theme": plan.get("summary")}
+    try:
+        nl = writer.write_newsletter(digest, plan, recent, db.latest_blog_post())
+        if config.DRY_RUN:
+            OUT.mkdir(exist_ok=True)
+            page, text = mailer.render(nl.subject, nl.preheader, nl.body_md, "00000000-0000-0000-0000-000000000000")
+            (OUT / "email.html").write_text(page)
+            (OUT / "email.txt").write_text(f"Subject: {nl.subject}\nPreheader: {nl.preheader}\n\n{text}")
+            say(f"- email: dry run, written to out/email.txt (subject: {nl.subject})")
+            return
+        if test_to:
+            mailer.send([{"email": test_to, "token": "00000000-0000-0000-0000-000000000000"}], "[TEST] " + nl.subject, nl.preheader, nl.body_md)
+            say(f"- email: test sent to {test_to} (subject: {nl.subject})")
+            return
+        subs = db.active_subscribers()
+        if not subs:
+            say("- email: no subscribers yet, nothing sent")
+            return
+        n = mailer.send(subs, nl.subject, nl.preheader, nl.body_md)
+        db.log_post({**base, "status": "posted", "title": f"Weekly: {nl.subject}", "body": f"Sent to {n} subscribers.\n\n{nl.body_md}"})
+        say(f"- email: weekly cheat sheet sent to {n} subscribers ({nl.subject})")
+    except Exception as e:
+        traceback.print_exc()
+        db.log_post({**base, "status": "failed", "title": "Weekly", "error": f"{type(e).__name__}: {e}"})
+        say(f"- email: FAILED ({type(e).__name__}: {str(e)[:200]})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--only", default="", help="comma-separated: x,facebook,instagram,reddit,tiktok,blog")
+    ap.add_argument("--only", default="", help="comma-separated: x,facebook,instagram,reddit,tiktok,blog,email")
+    ap.add_argument("--test-email", default="", help="send this week's email only to this address (marked [TEST])")
     ap.add_argument("--force", action="store_true", help="post even if not due")
     ap.add_argument("--replan", action="store_true")
     ap.add_argument("--check", action="store_true", help="check each connected account's keys (reads only, posts nothing)")
@@ -211,6 +264,16 @@ def main() -> None:
             post_social(platform, digest, day, recent, today)
         else:
             say(f"- {platform}: not due today")
+
+    if not only or "email" in only or args.test_email:
+        ok, why = mailer.configured()
+        if not ok and not config.DRY_RUN:
+            say(f"- email: not set up yet ({why}), skipped")
+        else:
+            if not config.DRY_RUN and not args.test_email:
+                send_welcomes()
+            if args.test_email or args.force or newsletter_due(today):
+                send_newsletter(digest, plan, recent, test_to=args.test_email)
 
     if config.DRY_RUN and OUT.exists():
         # Print what would have gone out, so a dry run can be reviewed straight from the log.
