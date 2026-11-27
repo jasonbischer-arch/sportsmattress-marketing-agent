@@ -9,7 +9,9 @@ from .config import SUPABASE_SERVICE_KEY, SUPABASE_URL
 
 
 def _h(extra: dict | None = None) -> dict:
-    h = {"apikey": SUPABASE_SERVICE_KEY, "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}"}
+    h = {"apikey": SUPABASE_SERVICE_KEY}
+    if SUPABASE_SERVICE_KEY.startswith("eyJ"):          # legacy service_role JWT; new sb_secret_ keys go in apikey only
+        h["Authorization"] = f"Bearer {SUPABASE_SERVICE_KEY}"
     h.update(extra or {})
     return h
 
