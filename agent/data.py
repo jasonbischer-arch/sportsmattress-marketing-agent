@@ -80,6 +80,26 @@ def _hot_cold(data: dict, n: int = 6) -> tuple[list[dict], list[dict]]:
     return pool[:n], pool[::-1][:n]
 
 
+def _playoff_schedule(data: dict, weeks=(15, 16, 17), n: int = 6) -> dict:
+    """Weeks 15-17 (fantasy playoffs) strength of schedule by position: the average PPR points per game that each
+    team's playoff opponents allow to that position. Higher = easier."""
+    if data["week"] > max(weeks):
+        return {}
+    out = {}
+    for pos in POSITIONS:
+        allowed = {t: v["fppg"][FMT] for t, v in data["defenses"][pos].items()}
+        rows = []
+        for team, t in data["teams"].items():
+            opps = [(w, o) for w, o, *_ in t.get("sched", []) if w in weeks and o in allowed]
+            if len(opps) < 2:                                     # skip teams with a playoff-week bye
+                continue
+            avg = sum(allowed[o] for _, o in opps) / len(opps)
+            rows.append({"team": team, "opponents": [f"Wk{w} {o}" for w, o in opps], "avg_allowed": round(avg, 2)})
+        rows.sort(key=lambda r: -r["avg_allowed"])
+        out[pos] = {"easiest": rows[:n], "hardest": rows[-4:][::-1]}
+    return out
+
+
 def digest(data: dict) -> dict:
     """The facts the writer may use this week."""
     teams = data["teams"]
@@ -107,5 +127,6 @@ def digest(data: dict) -> dict:
         "usage_risers": _usage_risers(data),
         "hot_last_3": hot, "cold_last_3": cold,
         "injury_watch": injuries[:15],
+        "playoff_schedule_weeks_15_17": _playoff_schedule(data),
     }
     return out
