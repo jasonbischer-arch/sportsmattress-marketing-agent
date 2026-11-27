@@ -85,3 +85,13 @@ def upload_image(path: str, data: bytes, content_type: str = "image/png") -> str
                       headers=_h({"Content-Type": content_type, "x-upsert": "true"}))
     r.raise_for_status()
     return f"{SUPABASE_URL}/storage/v1/object/public/marketing/{path}"
+
+
+def slug_taken(slug: str) -> bool:
+    return bool(_rest("GET", "posts", params={"select": "id", "slug": f"eq.{slug}"}))
+
+
+def insert_blog_post(row: dict) -> dict:
+    """Add a post to the site's blog (bypasses RLS with the service key). Returns the inserted row."""
+    rows = _rest("POST", "posts", json=row, prefer="return=representation")
+    return rows[0]

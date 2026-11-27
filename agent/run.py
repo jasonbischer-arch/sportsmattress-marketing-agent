@@ -119,21 +119,23 @@ def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> N
     base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": plan["blog"]["angle"]}
     try:
         b = writer.write_blog(digest, plan["blog"], recent)
-        slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:60] or f"week-{digest['week']}"
-        filename = f"{today.isoformat()}-{slug}.md"
-        clean = lambda s: s.replace("\n", " ").replace('"', "'")
-        md = (f"---\ntitle: {clean(b.title)}\ndescription: {clean(b.description)}\ndate: {today.isoformat()}\n"
-              f"tags: {', '.join(clean(t) for t in b.tags)}\n---\n{b.markdown.strip()}\n")
-        url = f"{config.SITE_URL}blog/{slug}/"
+        slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:70] or f"week-{digest['week']}"
+        cover = images.render_cover(b.cover_headline, f"Week {digest['week']} · {digest['season']}")
+        row = {"slug": slug, "title": b.title[:140], "excerpt": b.description[:300], "body_md": b.markdown.strip()[:60000],
+               "tags": [t[:40] for t in b.tags][:8], "status": config.BLOG_STATUS, "author_name": config.BLOG_AUTHOR,
+               "published_at": dt.datetime.now(dt.timezone.utc).isoformat() if config.BLOG_STATUS == "published" else None}
         if config.DRY_RUN:
             OUT.mkdir(exist_ok=True)
-            (OUT / filename).write_text(md)
-            say(f"- blog: dry run, written to out/{filename}")
-            db.log_post({**base, "status": "skipped", "title": b.title, "body": b.description, "url": url, "error": "dry run"})
+            (OUT / f"blog-{slug}.md").write_text(f"# {b.title}\n\n_{b.description}_\n\nTags: {', '.join(b.tags)}\n\n{b.markdown}")
+            (OUT / "blog-cover.png").write_bytes(cover)
+            say(f"- blog: dry run, written to out/blog-{slug}.md")
+            db.log_post({**base, "status": "skipped", "title": b.title, "body": b.description, "error": "dry run"})
             return
-        sha, _ = pub.blog_publish(filename, md, b.title)
-        db.log_post({**base, "status": "posted", "title": b.title, "body": b.description, "url": url, "external_id": sha})
-        say(f"- blog: committed {filename}; live at {url} after the site rebuilds (a few minutes)")
+        row["cover_url"] = db.upload_image(f"blog/{today.isoformat()}-{slug}.png", cover)
+        post_id, url = pub.blog_publish(row)
+        db.log_post({**base, "status": "posted", "title": b.title, "body": b.description, "url": url, "external_id": post_id,
+                     "image_url": row["cover_url"]})
+        say(f"- blog: {'published' if config.BLOG_STATUS == 'published' else 'saved as a draft in /write/'}: {url}")
     except Exception as e:
         traceback.print_exc()
         db.log_post({**base, "status": "failed", "error": f"{type(e).__name__}: {e}"})

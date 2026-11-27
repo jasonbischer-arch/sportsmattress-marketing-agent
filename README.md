@@ -7,7 +7,7 @@ Runs the marketing for [sportsmattress.io](https://sportsmattress.io/) every day
 | **Every day, 8:47am Eastern** | Reads the site's live `data.json`, then posts to each social account that's due. |
 | **Monday** (or the first run of any week) | Plans the week: a theme for each day, rotating content pillars, plus the week's blog topic. |
 | **Every 2 days, per account** | X, Facebook, Instagram, Reddit and TikTok each get a post. First posts are staggered so they don't all land on the same day. |
-| **Wednesday** (weekly) | Writes a 900–1,400 word blog post and commits it to the site repo's `blog/` folder. The site rebuilds and publishes it at `sportsmattress.io/blog/<slug>/` within a few minutes. |
+| **Wednesday** (weekly) | Writes a 900–1,400 word blog post with a cover image and adds it to the site's blog (the Supabase `posts` table, same as `/write/`). It's live at `sportsmattress.io/blog/<slug>/` right away, and the next site build pre-renders it for search. |
 
 Everything is published automatically. The **dashboard** shows what went out, what failed and why, and this week's plan.
 
@@ -23,10 +23,11 @@ brand/brand.md (voice + hard rules) ──► agent/writer.py   Claude (claude-o
                                   agent/images.py   branded 1080×1350 card (Pillow), 1080×1920 video (ffmpeg)
                                         ▼
                                   agent/publishers.py   X API v2, Reddit API, Meta Graph API (Facebook Page +
-                                        │               Instagram), TikTok Content Posting API, GitHub (blog)
+                                        │               Instagram), TikTok Content Posting API, site blog (posts table)
                                         ▼
                            Supabase (the-sports-mattress project)
-                           marketing_posts · marketing_plans · marketing_tokens · storage bucket "marketing"
+                           posts (the site's blog) · marketing_posts · marketing_plans · marketing_tokens
+                           storage bucket "marketing" (social images, blog covers)
                                         ▼
                                   dashboard/index.html  (GitHub Pages)
 ```
@@ -50,7 +51,10 @@ In this repo: **Settings → Secrets and variables → Actions**.
 |---|---|
 | `ANTHROPIC_API_KEY` | [platform.claude.com](https://platform.claude.com/) → API keys |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → the-sports-mattress → Project Settings → API keys → `service_role` (secret, never put it in the dashboard) |
-| `BLOG_REPO_TOKEN` | GitHub → Settings → Developer settings → Fine-grained tokens → only `fantasyfootballmatchups`, permission **Contents: Read and write** |
+
+Blog options (repository **variables**, optional): `BLOG_STATUS` = `draft` to have each post wait in `/write/` for you
+to review and publish (default `published`), and `BLOG_AUTHOR` for the byline (default "The Sports Mattress").
+You can edit, unpublish or delete any agent post in `/write/` like your own.
 
 Then add the platforms you want (any subset).
 

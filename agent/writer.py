@@ -63,8 +63,9 @@ class SocialPost(BaseModel):
 class BlogPost(BaseModel):
     title: str = Field(description="SEO title, 45-65 characters, main search phrase first")
     slug: str = Field(description="lowercase-words-with-hyphens, max 60 chars")
-    description: str = Field(description="Meta description, 140-160 characters")
-    tags: list[str]
+    description: str = Field(description="Excerpt and meta description, 140-160 characters")
+    tags: list[str] = Field(description="3 to 6 short tags")
+    cover_headline: str = Field(description="Max 6 words for the cover image, e.g. 'Week 13 matchups to target'")
     markdown: str = Field(description="Body in Markdown, 900-1400 words, starting with an intro paragraph (no H1)")
 
 

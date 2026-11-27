@@ -4,14 +4,13 @@ Each publisher has configured() and publish(...) -> (external_id, public_url).
 """
 from __future__ import annotations
 
-import base64
 import time
 
 import requests
 from requests_oauthlib import OAuth1Session
 
 from . import db
-from .config import BLOG_BRANCH, BLOG_REPO, BLOG_TOKEN, META, REDDIT, TIKTOK, X
+from .config import META, REDDIT, SITE_URL, TIKTOK, X
 
 UA = "web:sportsmattress-marketing:1.0 (by The Sports Mattress)"
 
@@ -137,15 +136,17 @@ def tiktok_publish(caption: str, video: bytes) -> tuple[str, str]:
     return data["publish_id"], f"https://www.tiktok.com/ (publish_id {data['publish_id']}, privacy {privacy})"
 
 
-# ------------------------------------------------------------------ Blog (commit to the site repository)
+# ------------------------------------------------------------------ Blog (the site's own blog in Supabase)
 
 def blog_configured() -> bool:
-    return bool(BLOG_TOKEN)
+    return db.enabled()
 
 
-def blog_publish(filename: str, content: str, title: str) -> tuple[str, str]:
-    r = _check(requests.put(f"https://api.github.com/repos/{BLOG_REPO}/contents/blog/{filename}", timeout=30,
-                            headers={"Authorization": f"Bearer {BLOG_TOKEN}", "Accept": "application/vnd.github+json"},
-                            json={"message": f"Blog: {title}", "branch": BLOG_BRANCH,
-                                  "content": base64.b64encode(content.encode()).decode()}))
-    return r["commit"]["sha"], ""
+def blog_publish(row: dict) -> tuple[str, str]:
+    base = row["slug"]
+    for n in range(2, 20):                    # slugs are unique; add -2, -3... if this one is taken
+        if not db.slug_taken(row["slug"]):
+            break
+        row["slug"] = f"{base}-{n}"
+    saved = db.insert_blog_post(row)
+    return saved["id"], f"{SITE_URL}blog/{saved['slug']}/"

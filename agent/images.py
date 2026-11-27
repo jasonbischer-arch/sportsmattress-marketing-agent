@@ -105,6 +105,38 @@ def render_card(card: dict, eyebrow: str, size: tuple[int, int] = (1080, 1350)) 
     return buf.getvalue()
 
 
+def render_cover(headline: str, eyebrow: str, size: tuple[int, int] = (1200, 630)) -> bytes:
+    """Blog cover / share image (1200x630): wordmark, eyebrow, big headline, scale band."""
+    W, H = size
+    pad = 72
+    img = Image.new("RGB", size, BG)
+    d = ImageDraw.Draw(img)
+    for x in range(W):
+        d.line([(x, 0), (x, 14)], fill=tone_color(x / (W - 1)))
+        d.line([(x, H - 14), (x, H)], fill=tone_color(x / (W - 1)))
+    word = _font("BarlowCondensed-ExtraBold.ttf", 44)
+    x, y = pad, 58
+    for i, ch in enumerate("THE SPORTS MATTRESS"):
+        d.text((x, y), ch, font=word, fill=tone_color(i / 18))
+        x += d.textlength(ch, font=word)
+    d.text((pad, 126), eyebrow.upper(), font=_font("BarlowCondensed-Bold.ttf", 34), fill=SCALE[4])
+    size_h = 118
+    while size_h > 60:
+        f = _font("BarlowCondensed-ExtraBold.ttf", size_h)
+        lines = _wrap(d, headline.upper(), f, W - 2 * pad)
+        if len(lines) <= 3 and 180 + len(lines) * size_h <= H - 110:
+            break
+        size_h -= 6
+    y = 184
+    for line in lines[:3]:
+        d.text((pad, y), line, font=f, fill=INK)
+        y += size_h
+    d.text((pad, H - 70), "sportsmattress.io", font=_font("BarlowCondensed-Bold.ttf", 40), fill=MUTED, anchor="lm")
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
 def render_video(card: dict, eyebrow: str, seconds: int = 8) -> bytes:
     """A 1080x1920 MP4 of the card with a slow zoom (TikTok wants vertical video)."""
     png = render_card(card, eyebrow, size=(1080, 1920))

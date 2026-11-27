@@ -16,10 +16,10 @@ MODEL = env("CLAUDE_MODEL", "claude-opus-5-5")
 SUPABASE_URL = env("SUPABASE_URL", "https://wwqyqvkuaxchfcunajwt.supabase.co")
 SUPABASE_SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY")
 
-# Blog posts are committed to the site repository; its build publishes them.
-BLOG_REPO = env("BLOG_REPO", "jasonbischer-arch/fantasyfootballmatchups")
-BLOG_BRANCH = env("BLOG_BRANCH", "main")
-BLOG_TOKEN = env("BLOG_REPO_TOKEN")        # fine-grained PAT: Contents read/write on BLOG_REPO only
+# Blog posts go into the site's own blog (Supabase "posts" table, the same one /write/ edits).
+# BLOG_STATUS=draft saves them as drafts for you to review and publish from /write/.
+BLOG_STATUS = env("BLOG_STATUS", "published")
+BLOG_AUTHOR = env("BLOG_AUTHOR", "The Sports Mattress")
 BLOG_WEEKDAY = int(env("BLOG_WEEKDAY", "2"))  # 0=Mon ... 2=Wednesday: lands before Thursday Night Football
 
 # How often each social account posts.
