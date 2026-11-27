@@ -174,6 +174,13 @@ def main() -> None:
         else:
             say(f"- {platform}: not due today")
 
+    if config.DRY_RUN and OUT.exists():
+        # Print what would have gone out, so a dry run can be reviewed straight from the log.
+        for f in sorted(OUT.iterdir()):
+            if f.suffix in (".txt", ".md", ".json"):
+                print(f"::group::{f.name}\n{f.read_text()}\n::endgroup::", flush=True)
+                summary.append(f"\n<details><summary>{f.name}</summary>\n\n```\n{f.read_text()}\n```\n</details>")
+
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("\n".join(summary) + "\n")
