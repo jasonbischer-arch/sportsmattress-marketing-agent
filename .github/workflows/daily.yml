@@ -23,6 +23,10 @@ on:
         description: "Rebuild this week's plan"
         type: boolean
         default: false
+      check:
+        description: "Only check connected accounts (posts nothing)"
+        type: boolean
+        default: false
 
 concurrency:
   group: marketing
@@ -94,6 +98,7 @@ jobs:
           ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
           ${{ inputs.force && '--force' || '' }}
           ${{ inputs.replan && '--replan' || '' }}
+          ${{ inputs.check && '--check' || '' }}
       - name: Keep dry-run output
         if: always()
         uses: actions/upload-artifact@v4

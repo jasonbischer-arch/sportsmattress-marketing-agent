@@ -150,3 +150,54 @@ def blog_publish(row: dict) -> tuple[str, str]:
         row["slug"] = f"{base}-{n}"
     saved = db.insert_blog_post(row)
     return saved["id"], f"{SITE_URL}blog/{saved['slug']}/"
+
+
+# ------------------------------------------------------------------ connection check (reads only, never posts)
+
+def check_all() -> list[str]:
+    out = []
+
+    def run(name, configured, fn):
+        if not configured():
+            out.append(f"- {name}: not connected (no keys)")
+            return
+        try:
+            out.append(f"- {name}: OK, {fn()}")
+        except Exception as e:
+            out.append(f"- {name}: FAILED, {type(e).__name__}: {str(e)[:300]}")
+
+    def fb():
+        d = _check(requests.get(_graph(META["page_id"]), params={"fields": "name", "access_token": META["page_token"]}, timeout=30))
+        dbg = _check(requests.get(_graph("me"), params={"fields": "id,name", "access_token": META["page_token"]}, timeout=30))
+        kind = "Page token" if dbg.get("id") == META["page_id"] else "NOT a Page token (use the access_token from me/accounts)"
+        return f"page '{d.get('name')}', {kind}"
+
+    def ig():
+        d = _check(requests.get(_graph(META["ig_user_id"]), params={"fields": "username", "access_token": META["page_token"]}, timeout=30))
+        return f"@{d.get('username')}"
+
+    def rd():
+        tok = _check(requests.post("https://www.reddit.com/api/v1/access_token", timeout=30, auth=(REDDIT["client_id"], REDDIT["client_secret"]),
+                                   headers={"User-Agent": UA}, data={"grant_type": "password", "username": REDDIT["username"], "password": REDDIT["password"]}))
+        if "access_token" not in tok:
+            raise RuntimeError(str(tok))
+        return f"logged in as u/{REDDIT['username']}, will post to {REDDIT['subreddit']}"
+
+    def tt():
+        token = _tiktok_access_token()
+        info = _check(requests.post("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", timeout=30,
+                                    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=UTF-8"}))
+        d = info.get("data") or {}
+        return f"@{d.get('creator_username')}, privacy options {d.get('privacy_level_options')}"
+
+    def xx():
+        s = OAuth1Session(X["api_key"], X["api_secret"], X["access_token"], X["access_secret"])
+        d = _check(s.get("https://api.x.com/2/users/me", timeout=30))
+        return f"@{d['data']['username']}"
+
+    run("facebook", facebook_configured, fb)
+    run("instagram", instagram_configured, ig)
+    run("reddit", reddit_configured, rd)
+    run("tiktok", tiktok_configured, tt)
+    run("x", x_configured, xx)
+    return out

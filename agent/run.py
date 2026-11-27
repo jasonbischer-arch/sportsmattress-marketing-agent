@@ -172,7 +172,19 @@ def main() -> None:
     ap.add_argument("--only", default="", help="comma-separated: x,facebook,instagram,reddit,tiktok,blog")
     ap.add_argument("--force", action="store_true", help="post even if not due")
     ap.add_argument("--replan", action="store_true")
+    ap.add_argument("--check", action="store_true", help="check each connected account's keys (reads only, posts nothing)")
     args = ap.parse_args()
+    if args.check:
+        results = pub.check_all()
+        say("## Connection check")
+        for line in results:
+            say(line)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                f.write("\n".join(summary) + "\n")
+        if any("FAILED" in r for r in results):
+            raise SystemExit(1)
+        return
     if args.dry_run:
         config.DRY_RUN = True
     only = {s.strip() for s in args.only.split(",") if s.strip()}
