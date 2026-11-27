@@ -36,7 +36,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      # ffmpeg makes the TikTok videos. Skip if the runner already has it; a broken third-party package
+      # source on the runner shouldn't stop the run, and a missing ffmpeg only affects TikTok.
+      - name: Install ffmpeg
+        run: |
+          command -v ffmpeg && exit 0
+          sudo apt-get update -q || true
+          sudo apt-get install -yq ffmpeg || echo "::warning::ffmpeg not installed; TikTok videos will fail this run"
       - run: pip install -r requirements.txt
       - name: Run the agent
         env:
