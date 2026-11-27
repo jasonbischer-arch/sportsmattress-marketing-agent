@@ -75,26 +75,28 @@ def post_social(platform: str, digest: dict, day: dict, recent: list[dict], toda
         eyebrow = f"Week {digest['week']} · PPR"
         card = post.card.model_dump()
         image_url = video = None
-        if platform in ("facebook", "instagram"):
-            png = images.render_card(card, eyebrow)
-            if config.DRY_RUN:
-                OUT.mkdir(exist_ok=True)
-                (OUT / f"{platform}.png").write_bytes(png)
-            else:
-                image_url = db.upload_image(f"{today.isoformat()}/{platform}.png", png)
+        # Dry runs put their images under dryrun/ so drafts can be reviewed on the dashboard.
+        folder = f"dryrun/{today.isoformat()}" if config.DRY_RUN else today.isoformat()
+        can_upload = db.enabled()
+        png = images.render_card(card, eyebrow) if platform in ("facebook", "instagram", "tiktok") else None
         if platform == "tiktok":
             video = images.render_video(card, eyebrow)
-            if config.DRY_RUN:
-                OUT.mkdir(exist_ok=True)
-                (OUT / "tiktok.mp4").write_bytes(video)
-            else:
-                image_url = db.upload_image(f"{today.isoformat()}/tiktok-cover.png", images.render_card(card, eyebrow))
-
         if config.DRY_RUN:
             OUT.mkdir(exist_ok=True)
+            if png:
+                (OUT / f"{platform}.png").write_bytes(png)
+            if video:
+                (OUT / "tiktok.mp4").write_bytes(video)
+        if png and can_upload:
+            image_url = db.upload_image(f"{folder}/{platform}.png", png)
+        if video and can_upload and config.DRY_RUN:
+            db.upload_image(f"{folder}/tiktok.mp4", video, "video/mp4")
+
+        if config.DRY_RUN:
             (OUT / f"{platform}.txt").write_text((post.title + "\n\n" if platform == "reddit" else "") + post.text)
             say(f"- {platform}: dry run, written to out/{platform}.txt")
-            db.log_post({**base, "status": "skipped", "title": post.title, "body": post.text, "error": "dry run"})
+            db.log_post({**base, "status": "skipped", "title": post.title, "body": post.text, "error": "dry run",
+                         "image_url": image_url})
             return
 
         if platform == "x":

@@ -1,9 +1,11 @@
 name: Daily marketing run
 
 on:
-  # Every day at 8:47am Eastern (13:47 UTC in winter, 9:47am in summer), after the site's 5am data rebuild.
+  # Every day at 6pm Eastern. GitHub schedules run in UTC with no daylight saving, so both slots are listed and the
+  # "when" check below runs only the one that is 6pm in New York (22:00 UTC in summer, 23:00 UTC in winter).
   schedule:
-    - cron: "47 13 * * *"
+    - cron: "0 22 * * *"
+    - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -27,7 +29,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  when:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$SCHEDULE" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Hours behind UTC in New York right now: 4 during daylight saving, 5 otherwise.
+          offset=$(TZ=America/New_York date +%z | sed 's/^-0*//;s/00$//')
+          case "$offset:$SCHEDULE" in
+            "4:0 22 * * *"|"5:0 23 * * *") go=true ;;
+            *) go=false ;;
+          esac
+          echo "New York is UTC-$offset; schedule '$SCHEDULE' -> go=$go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   run:
+    needs: when
+    if: needs.when.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

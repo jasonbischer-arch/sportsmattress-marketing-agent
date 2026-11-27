@@ -4,7 +4,7 @@ Runs the marketing for [sportsmattress.io](https://sportsmattress.io/) every day
 
 | When | What |
 |---|---|
-| **Every day, 8:47am Eastern** | Reads the site's live `data.json`, then posts to each social account that's due. |
+| **Every day, 6pm Eastern** | Reads the site's live `data.json`, then posts to each social account that's due. |
 | **Monday** (or the first run of any week) | Plans the week: a theme for each day, rotating content pillars, plus the week's blog topic. |
 | **Every 2 days, per account** | X, Facebook, Instagram, Reddit and TikTok each get a post. First posts are staggered so they don't all land on the same day. |
 | **Wednesday** (weekly) | Writes a 900–1,400 word blog post with a cover image and adds it to the site's blog (the Supabase `posts` table, same as `/write/`). It's live at `sportsmattress.io/blog/<slug>/` right away, and the next site build pre-renders it for search. |
