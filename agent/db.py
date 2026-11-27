@@ -23,7 +23,8 @@ def enabled() -> bool:
 def _rest(method: str, table: str, params: dict | None = None, json=None, prefer: str = "") -> list:
     r = requests.request(method, f"{SUPABASE_URL}/rest/v1/{table}", params=params, json=json, timeout=30,
                          headers=_h({"Prefer": prefer} if prefer else None))
-    r.raise_for_status()
+    if r.status_code >= 400:
+        raise RuntimeError(f"Supabase {method} {table} -> {r.status_code}: {r.text[:400]}")
     return r.json() if r.text else []
 
 
@@ -85,7 +86,8 @@ def upload_image(path: str, data: bytes, content_type: str = "image/png") -> str
     """Upload to the public 'marketing' bucket and return its public URL."""
     r = requests.post(f"{SUPABASE_URL}/storage/v1/object/marketing/{path}", data=data, timeout=60,
                       headers=_h({"Content-Type": content_type, "x-upsert": "true"}))
-    r.raise_for_status()
+    if r.status_code >= 400:
+        raise RuntimeError(f"Supabase storage upload {path} -> {r.status_code}: {r.text[:300]}")
     return f"{SUPABASE_URL}/storage/v1/object/public/marketing/{path}"
 
 

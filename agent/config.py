@@ -5,7 +5,8 @@ import os
 
 
 def env(name: str, default: str = "") -> str:
-    return os.environ.get(name, default).strip()
+    # GitHub Actions passes unset variables as empty strings, so empty means "use the default".
+    return (os.environ.get(name) or "").strip() or default
 
 
 SITE_URL = env("SITE_URL", "https://sportsmattress.io/")
