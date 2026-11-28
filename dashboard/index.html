@@ -94,8 +94,8 @@ footer { color: var(--muted); font-size: 13px; padding: 32px 0 48px; }
 const SUPABASE_URL = "https://wwqyqvkuaxchfcunajwt.supabase.co";
 // Public anon key (the same one the website uses). Row level security lets it read only posts and plans.
 const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3cXlxdmt1YXhjaGZjdW5hand0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTIxMzYsImV4cCI6MjExMTIyODEzNn0.swTtGyHesNC1_35A2XeZWsmSXUHfhpmgeJMb7V1HvN0";
-const CHANNELS = { x: "X", facebook: "Facebook", instagram: "Instagram", reddit: "Reddit", tiktok: "TikTok", blog: "Blog" };
-const EVERY = { x: 2, facebook: 2, instagram: 2, reddit: 2, tiktok: 2, blog: 7 };
+const CHANNELS = { blog: "Blog", email: "Email", x: "X", facebook: "Facebook", instagram: "Instagram", reddit: "Reddit", tiktok: "TikTok" };
+const EVERY = { x: 2, facebook: 2, instagram: 2, reddit: 2, tiktok: 2, blog: 3, email: 7 };
 let posts = [], filter = "all";
 
 const $ = s => document.querySelector(s);
@@ -116,7 +116,7 @@ function renderKpis() {
   $("#kpis").innerHTML = [
     [n("posted"), "posted, last 7 days"], [n("failed"), "failed, last 7 days"],
     [week.filter(p => p.platform === "blog" && p.status === "posted").length, "blog posts, last 7 days"],
-    [`${live}/6`, "channels live"],
+    [`${live}/7`, "channels live"],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
 }
 
@@ -140,7 +140,7 @@ function renderPlan(row) {
   $("#planHead").textContent = `This week's plan · NFL Week ${row.nfl_week}`;
   $("#plan").innerHTML = `<p class="plan-sum">${esc(plan.summary)}</p>` +
     plan.days.map(d => `<div class="day${d.day === today ? " today" : ""}"><b>${esc(d.day)}</b><div>${esc(d.theme)}<em>${esc(d.pillar)}</em></div></div>`).join("") +
-    `<div class="day"><b>Blog</b><div>${esc(plan.blog.title)}<em>${esc(plan.blog.angle)}</em></div></div>`;
+    `<div class="day"><b>Blog</b><div>Tuesday: waiver wire and usage risers · Thursday: start/sit and matchups<em>6pm Eastern, written from that day's data</em></div></div>`;
 }
 
 function renderFilters() {

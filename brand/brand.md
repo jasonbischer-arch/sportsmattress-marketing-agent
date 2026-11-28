@@ -61,13 +61,8 @@ Readers should feel a sharp fantasy player wrote this, not a template.
   restates the whole article.
 - Don't invent anecdotes, quotes, league stories or personal experiences.
 
-## Blog formats (rotate; never repeat one of the last three posts' formats)
-1. **Matchups guide**: best and worst matchups by position for the week ("Week N fantasy football matchups").
-2. **Waiver wire and usage risers**: whose snap, target or rush share is climbing ("Week N waiver wire pickups").
-3. **Buy low, sell high**: hot and cold players vs season average, with trade advice ("fantasy football buy low sell high Week N").
-4. **Start/sit debates**: 5-8 close calls settled with the numbers ("Week N start sit").
-5. **Fantasy playoffs prep**: Weeks 15-17 strength of schedule, who to target now ("fantasy playoff schedule").
-6. **Shootout and game environment**: implied totals, pace, pass rates, weather ("Week N best games for fantasy").
-7. **Injury fallout**: who gains when starters sit ("Week N injury replacements fantasy").
-8. **Deep dive on one team or position**: e.g. the RB committee landscape, TE streaming plan, QB streamers.
-In the off-season: final defense rankings, season leaders, keeper and dynasty value, next season's schedule.
+## Blog schedule
+Two posts a week in season, same topics every week, new players and angles each time:
+- **Tuesday: waiver wire and usage risers** ("Week N waiver wire"): target share, rush share and snap share jumps,
+  who to add, who to drop.
+- **Thursday: start/sit and matchups** ("Week N start sit"): best and worst matchups by position and the close calls.

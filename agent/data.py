@@ -67,6 +67,23 @@ def _usage_risers(data: dict, n: int = 8) -> list[dict]:
     return out[:n]
 
 
+def _share_risers(data: dict, key: str, positions: tuple, n: int = 8, min_recent: float = 0.0) -> list[dict]:
+    """Biggest jumps in a usage share (last 3 games vs season) among healthy players."""
+    out = []
+    for p in data["players"]:
+        if p["pos"] not in positions or p.get("g", 0) < 4 or (p.get("inj") or {}).get("status") in ("IR", "Out"):
+            continue
+        s, r = p.get("season") or {}, p.get("recent") or {}
+        if s.get(key) is None or r.get(key) is None or r[key] < min_recent:
+            continue
+        out.append({"name": p["name"], "pos": p["pos"], "team": p["team"], "next_opp": p.get("opp") if upcoming(p.get("kick")) else None,
+                    "season": round(s[key], 3), "last3": round(r[key], 3), "change": round(r[key] - s[key], 3),
+                    "snap_last3": r.get("snap"), "ppg": p["ppg"].get(FMT), "l3_ppg": (p.get("l3") or {}).get(FMT),
+                    "pos_rank_hint": "low" if p["ppg"].get(FMT, 0) < 10 else "mid" if p["ppg"].get(FMT, 0) < 15 else "high"})
+    out.sort(key=lambda x: -x["change"])
+    return out[:n]
+
+
 def _hot_cold(data: dict, n: int = 6) -> tuple[list[dict], list[dict]]:
     pool = []
     for p in data["players"]:
@@ -125,6 +142,10 @@ def digest(data: dict) -> dict:
         "toughest_matchups": {pos: _matchups(data, pos)[-4:] for pos in POSITIONS},
         "highest_implied_team_totals": slate[:8],
         "usage_risers": _usage_risers(data),
+        "target_share_risers": _share_risers(data, "tgtShare", ("WR", "TE", "RB"), min_recent=0.12),
+        "rush_share_risers": _share_risers(data, "rushShare", ("RB",), n=6, min_recent=0.25),
+        "snap_share_risers": _share_risers(data, "snap", ("WR", "TE", "RB"), n=6, min_recent=0.5),
+        "usage_note": "Shares are last 3 games vs season. We don't know league roster rates, so frame adds as 'grab him if he's available'. pos_rank_hint: low (<10 PPG) players are the likeliest to be on waivers.",
         "hot_last_3": hot, "cold_last_3": cold,
         "injury_watch": injuries[:15],
         "playoff_schedule_weeks_15_17": _playoff_schedule(data),

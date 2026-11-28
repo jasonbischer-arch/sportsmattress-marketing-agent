@@ -40,13 +40,35 @@ def is_due(platform: str, today: dt.date) -> bool:
     return (today - last.astimezone(TZ).date()).days >= config.POST_EVERY_DAYS
 
 
-def blog_due(today: dt.date) -> bool:
-    """One post a week, on BLOG_WEEKDAY (or the first run after it, if that day's run failed)."""
-    target = today - dt.timedelta(days=today.weekday()) + dt.timedelta(days=config.BLOG_WEEKDAY)
-    if today < target:
-        return False
+DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def blog_schedule() -> list[tuple[int, str]]:
+    out = []
+    for item in config.BLOG_SCHEDULE.split(","):
+        day, _, slot = item.strip().lower().partition(":")
+        if day[:3] in DAY_NAMES and slot in writer.BLOG_SLOTS:
+            out.append((DAY_NAMES.index(day[:3]), slot))
+    return sorted(out)
+
+
+def blog_due(today: dt.date) -> str | None:
+    """The blog slot due today: the latest scheduled day this week that has passed and has no post since."""
+    monday = today - dt.timedelta(days=today.weekday())
+    passed = [(monday + dt.timedelta(days=d), slot) for d, slot in blog_schedule() if monday + dt.timedelta(days=d) <= today]
+    if not passed:
+        return None
+    target, slot = passed[-1]
+    if (today - target).days > 1:          # a missed slot is retried the next day only, so posts don't go out stale
+        return None
     last = db.last_success("blog")
-    return last is None or last.astimezone(TZ).date() < target
+    return slot if last is None or last.astimezone(TZ).date() < target else None
+
+
+def blog_slot_for(today: dt.date) -> str:
+    """For forced runs: today's slot, else the next one in the week."""
+    sched = blog_schedule() or [(1, "waivers")]
+    return next((slot for d, slot in sched if d >= today.weekday()), sched[0][1])
 
 
 def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> dict:
@@ -54,7 +76,7 @@ def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> 
     plan = None if replan else db.get_plan(monday)
     if plan is None:
         say(f"Planning the week of {monday} (NFL Week {digest['week']})")
-        plan = writer.plan_week(digest, recent, db.recent_blog_titles()).model_dump()
+        plan = writer.plan_week(digest, recent).model_dump()
         db.save_plan(monday, digest["season"], digest["week"], plan)
         if config.DRY_RUN:
             OUT.mkdir(exist_ok=True)
@@ -134,10 +156,10 @@ def insert_image(md: str, heading: str, image_md: str) -> str:
     return "\n".join(lines[:j] + ["", image_md, ""] + lines[j:])
 
 
-def post_blog(digest: dict, plan: dict, recent: list[dict], today: dt.date) -> None:
-    base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": plan["blog"]["angle"]}
+def post_blog(digest: dict, slot: str, recent: list[dict], today: dt.date) -> None:
+    base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": writer.BLOG_SLOTS[slot]["format"]}
     try:
-        b = writer.write_blog(digest, plan["blog"], recent, db.recent_blog_titles())
+        b = writer.write_blog(digest, slot, recent, db.recent_blog_titles())
         slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:70] or f"week-{digest['week']}"
         eyebrow = f"Week {digest['week']} · {digest['season']}"
         cover = images.render_cover(b.cover_headline, eyebrow)
@@ -257,8 +279,11 @@ def main() -> None:
             say(f"- {platform}: not connected yet (no credentials), skipped")
             continue
         if platform == "blog":
-            if args.force or blog_due(today):
-                post_blog(digest, plan, recent, today)
+            slot = blog_due(today) or (blog_slot_for(today) if args.force else None)
+            if slot:
+                post_blog(digest, slot, recent, today)
+            else:
+                say("- blog: not due today")
             continue
         if args.force or is_due(platform, today):
             post_social(platform, digest, day, recent, today)

@@ -30,18 +30,9 @@ class DayPlan(BaseModel):
     link: str = Field(description="The sportsmattress.io page posts should point to")
 
 
-class BlogPlan(BaseModel):
-    format: str = Field(description="Which blog format from the brand guide (name it)")
-    keyword: str = Field(description="Main search phrase the post targets, e.g. 'week 13 waiver wire pickups'")
-    title: str
-    angle: str
-    outline: list[str]
-
-
 class WeekPlan(BaseModel):
     summary: str = Field(description="Two sentences: the story of this fantasy week and how we'll cover it")
     days: list[DayPlan]
-    blog: BlogPlan
 
 
 class CardRow(BaseModel):
@@ -121,9 +112,8 @@ def plan_week(digest: dict, recent: list[dict], past_blogs: list[str] | None = N
               "Give one entry per day, Monday through Sunday, rotating the content pillars so no pillar repeats two days in "
               "a row, and timing them to the fantasy week (waivers and usage early in the week, matchups and start/sit "
               "Wednesday to Saturday, a Sunday-morning last-call). Social accounts post every other day, so each day's theme "
-              "must stand on its own. Also plan this week's blog post: pick a format from the brand guide's blog formats "
-              "that is different from the formats of the last three past blog posts, choose the search phrase fantasy "
-              "players are typing this week for that topic, and outline it around the strongest story in the fact sheet. "
+              "must stand on its own. The blog runs on a fixed schedule (Tuesday: waivers and usage risers; Thursday: start/sit "
+              "and matchups), so on those days point the social theme at that post's topic. "
               f"Today is {digest.get('now_eastern')}; only cover games that haven't kicked off. Social posts go out at "
               "6pm Eastern each day, so build each day's theme around games that kick off after 6pm Eastern on that day "
               "or later in the week (never a game that starts before 6pm that day), or around angles that don't depend "
@@ -170,10 +160,41 @@ def _x_len(text: str) -> int:
     return len(re.sub(r"https?://\S+", "x" * 23, text))
 
 
-def write_blog(digest: dict, plan: dict, recent: list[dict], past_blogs: list[str] | None = None) -> BlogPost:
+# The blog's fixed weekly slots. Topics stay the same; the players, angles and titles change with the data each week.
+BLOG_SLOTS = {
+    "waivers": {
+        "format": "Waiver wire and usage risers",
+        "keyword": "week {week} waiver wire",
+        "brief": (
+            "The Tuesday waiver post, published before most leagues run waivers. Lead with the single most important "
+            "usage change of the week. Cover: target-share risers (WR/TE/RB), rush-share risers (RB), and snap-share "
+            "jumps, using target_share_risers, rush_share_risers and snap_share_risers. Group pickups by position, give "
+            "each a clear priority (add now / worth a bid / deep-league stash) and what to expect, and use each player's "
+            "next opponent and the Weeks 15-17 playoff schedule (playoff_schedule_weeks_15_17) when it helps. Players "
+            "with pos_rank_hint 'low' are the likeliest to be available; say 'if he's on your wire' rather than claiming "
+            "roster rates. Add a short 'Who to drop or sell' section from cold_last_3. Include a table of the share "
+            "changes (season vs last 3)."),
+    },
+    "startsit": {
+        "format": "Start/sit and matchups",
+        "keyword": "week {week} start sit",
+        "brief": (
+            "The Thursday start/sit and matchups post, published before Thursday Night Football. Lead with the biggest "
+            "edge of the week. Cover the best and worst matchups at QB, RB, WR and TE (best_matchups and "
+            "toughest_matchups), then 6-10 close start/sit calls where recent form and matchup disagree (hot_last_3, "
+            "cold_last_3, usage), each settled with a clear call and the numbers. Note game environment where it matters "
+            "(highest_implied_team_totals, weather) and injuries (injury_watch). Order sections by kickoff where useful "
+            "(Thursday night first). Include a table summarizing the calls."),
+    },
+}
+
+
+def write_blog(digest: dict, slot: str, recent: list[dict], past_blogs: list[str] | None = None) -> BlogPost:
+    spec = BLOG_SLOTS[slot]
+    keyword = spec["keyword"].format(week=digest["week"])
     prompt = (f"{_facts(digest)}\n{_recent(recent)}\n{_past_blogs(past_blogs or [])}\n\n"
-              f"Write this week's blog post.\nFormat: {plan.get('format', '')}\nTarget search phrase: {plan.get('keyword', '')}\n"
-              f"Planned title: {plan['title']}\nAngle: {plan['angle']}\nOutline: {json.dumps(plan['outline'])}\n\n"
+              f"Write this week's {spec['format']} blog post for NFL Week {digest['week']}. It publishes "
+              f"{digest.get('now_eastern')} Eastern.\nTarget search phrase: {keyword}\nBrief: {spec['brief']}\n\n"
               "Requirements:\n"
               "- 900-1400 words of Markdown, written like a person (follow 'Writing like a person' in the brand guide).\n"
               "- SEO: the target search phrase at the start of a title of at most 65 characters, in the first 100 words, "
@@ -183,9 +204,9 @@ def write_blog(digest: dict, plan: dict, recent: list[dict], past_blogs: list[st
               "- 2-4 inline links to the relevant sportsmattress.io pages (full URLs), worked naturally into sentences.\n"
               "- End with a short FAQ section (## heading with 'FAQ' in it) of 2-3 questions people search, each answered "
               "in 1-2 sentences with a number.\n"
-              "- Concrete start/sit, waiver or trade advice throughout. Every number must come from the fact sheet. Only "
-              "cover games that haven't kicked off.\n"
-              "- Don't repeat the title or angle of a past blog post.\n"
+              "- Every number must come from the fact sheet. Only cover games that haven't kicked off.\n"
+              "- Pick a fresh lead and title: don't reuse the title, opening or headline players of a past blog post "
+              "unless the data has clearly changed.\n"
               "- Fill in the chart graphic with the post's key numbers and say which ## heading it goes under.")
     post = _parse(prompt, BlogPost, effort="high")
     if len(post.title) > 70:

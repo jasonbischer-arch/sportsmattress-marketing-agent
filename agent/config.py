@@ -21,7 +21,8 @@ SUPABASE_SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY")
 # BLOG_STATUS=draft saves them as drafts for you to review and publish from /write/.
 BLOG_STATUS = env("BLOG_STATUS", "published")
 BLOG_AUTHOR = env("BLOG_AUTHOR", "The Sports Mattress")
-BLOG_WEEKDAY = int(env("BLOG_WEEKDAY", "2"))  # 0=Mon ... 2=Wednesday: lands before Thursday Night Football
+# Blog schedule: day:slot pairs. Days are mon..sun; slots are defined in writer.BLOG_SLOTS.
+BLOG_SCHEDULE = env("BLOG_SCHEDULE", "tue:waivers,thu:startsit")
 
 # How often each social account posts.
 POST_EVERY_DAYS = int(env("POST_EVERY_DAYS", "2"))

@@ -5,11 +5,11 @@ Runs the marketing for [sportsmattress.io](https://sportsmattress.io/) every day
 | When | What |
 |---|---|
 | **Every day, 6pm Eastern** | Reads the site's live `data.json`, then posts to each social account that's due. |
-| **Monday** (or the first run of any week) | Plans the week: a theme for each day, rotating content pillars, plus the week's blog topic. |
+| **Monday** (or the first run of any week) | Plans the week: a theme for each day, rotating content pillars. |
 | **Every 2 days, per account** | X, Facebook, Instagram, Reddit and TikTok each get a post. First posts are staggered so they don't all land on the same day. |
 | **Every day, 6pm** | Sends a welcome email to anyone who signed up on the site since the last run. |
 | **Saturday, 6pm** (weekly) | Writes and sends the "Sunday cheat sheet" email to every subscriber: best matchups, usage risers, close start/sit calls, injuries, and the week's blog post. |
-| **Wednesday** (weekly) | Writes a 900–1,400 word blog post with a cover image and adds it to the site's blog (the Supabase `posts` table, same as `/write/`). It's live at `sportsmattress.io/blog/<slug>/` right away, and the next site build pre-renders it for search. |
+| **Tuesday and Thursday, 6pm** | Blog posts: Tuesday is the waiver wire and usage risers (target, rush and snap share), Thursday is start/sit and matchups. Each has a cover image and a chart, and goes straight into the site's blog (the Supabase `posts` table, same as `/write/`). |
 
 Everything is published automatically. The **dashboard** shows what went out, what failed and why, and this week's plan.
 
