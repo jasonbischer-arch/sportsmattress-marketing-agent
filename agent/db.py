@@ -55,10 +55,12 @@ def last_success(platform: str, title_prefix: str = "") -> dt.datetime | None:
     return dt.datetime.fromisoformat(rows[0]["created_at"].replace("Z", "+00:00")) if rows else None
 
 
-def get_plan(week_start: dt.date) -> dict | None:
+def get_plan(season: int, nfl_week: int) -> dict | None:
+    """The plan for this NFL week (plans follow the NFL week, which turns over on Tuesday morning)."""
     if not enabled():
         return None
-    rows = _rest("GET", "marketing_plans", params={"select": "plan", "week_start": f"eq.{week_start.isoformat()}"})
+    rows = _rest("GET", "marketing_plans", params={"select": "plan", "season": f"eq.{season}", "nfl_week": f"eq.{nfl_week}",
+                                                    "order": "created_at.desc", "limit": "1"})
     return rows[0]["plan"] if rows else None
 
 

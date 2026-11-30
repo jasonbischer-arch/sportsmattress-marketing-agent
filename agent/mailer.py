@@ -105,7 +105,7 @@ WELCOME_SUBJECT = "You're in: the Sunday cheat sheet starts this Saturday"
 
 
 def welcome_body(latest_post: dict | None) -> str:
-    read = (f"\n\nWhile you wait, here's our latest: **[{latest_post['title']}]({config.SITE_URL}blog/{latest_post['slug']}/)**"
+    read = (f"\n\nWhile you wait, here's our latest: **[{latest_post['title']}]({config.SITE_URL}forum/{latest_post['slug']}/)**"
             if latest_post else "")
     return (
         "## Thanks for signing up\n\n"

@@ -43,3 +43,6 @@ EMAIL_FROM = env("EMAIL_FROM", "The Sports Mattress <cheatsheet@sportsmattress.i
 EMAIL_REPLY_TO = env("EMAIL_REPLY_TO", "thesportsmattress@gmail.com")
 MAILING_ADDRESS = env("MAILING_ADDRESS")
 NEWSLETTER_WEEKDAY = int(env("NEWSLETTER_WEEKDAY", "5"))   # 5 = Saturday
+
+# IndexNow key; must match INDEXNOW_KEY in the site's build.py (published at https://sportsmattress.io/<key>.txt).
+INDEXNOW_KEY = env("INDEXNOW_KEY", "487d1cbb19c3e3f58ab85735106480c2")

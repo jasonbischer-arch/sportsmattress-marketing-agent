@@ -109,9 +109,10 @@ def _past_blogs(titles: list[str]) -> str:
 def plan_week(digest: dict, recent: list[dict], past_blogs: list[str] | None = None) -> WeekPlan:
     prompt = (f"{_facts(digest)}\n{_recent(recent)}\n{_past_blogs(past_blogs or [])}\n\n"
               f"Plan this week's marketing for NFL Week {digest['week']} ({digest['season']}, phase: {digest['phase']}). "
-              "Give one entry per day, Monday through Sunday, rotating the content pillars so no pillar repeats two days in "
-              "a row, and timing them to the fantasy week (waivers and usage early in the week, matchups and start/sit "
-              "Wednesday to Saturday, a Sunday-morning last-call). Social accounts post every other day, so each day's theme "
+              "The plan covers this NFL week, from today through next Monday's night game. Give one entry per day name "
+              "(Monday through Sunday; Monday means the coming Monday-night game day), rotating the content pillars so no "
+              "pillar repeats two days in a row, and timing them to the fantasy week (waivers and usage Tuesday and "
+              "Wednesday, matchups and start/sit Thursday to Saturday, a Sunday last call, Monday night). Social accounts post every other day, so each day's theme "
               "must stand on its own. The blog runs on a fixed schedule (Tuesday: waivers and usage risers; Thursday: start/sit "
               "and matchups), so on those days point the social theme at that post's topic. "
               f"Today is {digest.get('now_eastern')}; only cover games that haven't kicked off. Social posts go out at "
@@ -222,7 +223,7 @@ class Newsletter(BaseModel):
 
 
 def write_newsletter(digest: dict, plan: dict, recent: list[dict], latest_post: dict | None) -> Newsletter:
-    post = (f"This week's blog post: {latest_post['title']} ({digest['site']}blog/{latest_post['slug']}/)"
+    post = (f"This week's blog post: {latest_post['title']} ({digest['site']}forum/{latest_post['slug']}/)"
             if latest_post else "No blog post yet this week.")
     prompt = (f"{_facts(digest)}\n{_recent(recent)}\n\n"
               f"Write this week's 'Sunday cheat sheet' email. It goes out {digest.get('now_eastern')} Eastern to people "

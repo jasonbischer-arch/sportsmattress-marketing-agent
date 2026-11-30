@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, data, db, images, mailer, publishers as pub, writer
+from . import config, data, db, images, mailer, publishers as pub, seo, writer
 
 TZ = ZoneInfo("America/New_York")
 SOCIAL = ["x", "facebook", "instagram", "reddit", "tiktok"]
@@ -72,13 +72,16 @@ def blog_slot_for(today: dt.date) -> str:
 
 
 def get_plan(digest: dict, today: dt.date, recent: list[dict], replan: bool) -> dict:
-    monday = today - dt.timedelta(days=today.weekday())
-    plan = None if replan else db.get_plan(monday)
+    # One plan per NFL week. The site's data moves to the next week early Tuesday, so a new plan is made on Tuesday
+    # (Monday still belongs to the previous week and its Monday-night game).
+    plan = None if replan else db.get_plan(digest["season"], digest["week"])
     if plan is None:
-        say(f"Planning the week of {monday} (NFL Week {digest['week']})")
+        monday = today - dt.timedelta(days=today.weekday())
+        say(f"Planning NFL Week {digest['week']} (from {today})")
         plan = writer.plan_week(digest, recent).model_dump()
-        db.save_plan(monday, digest["season"], digest["week"], plan)
-        if config.DRY_RUN:
+        if not config.DRY_RUN:
+            db.save_plan(monday, digest["season"], digest["week"], plan)
+        else:
             OUT.mkdir(exist_ok=True)
             (OUT / "plan.json").write_text(__import__("json").dumps(plan, indent=2))
     return plan
@@ -156,16 +159,18 @@ def insert_image(md: str, heading: str, image_md: str) -> str:
     return "\n".join(lines[:j] + ["", image_md, ""] + lines[j:])
 
 
-def post_blog(digest: dict, slot: str, recent: list[dict], today: dt.date) -> None:
+def post_blog(digest: dict, slot: str, recent: list[dict], today: dt.date, site_data: dict | None = None) -> None:
     base = {"platform": "blog", "season": digest["season"], "nfl_week": digest["week"], "theme": writer.BLOG_SLOTS[slot]["format"]}
     try:
         b = writer.write_blog(digest, slot, recent, db.recent_blog_titles())
+        if site_data:
+            b.markdown = seo.link_players(b.markdown, site_data)
         slug = re.sub(r"[^a-z0-9]+", "-", b.slug.lower()).strip("-")[:70] or f"week-{digest['week']}"
         eyebrow = f"Week {digest['week']} · {digest['season']}"
         cover = images.render_cover(b.cover_headline, eyebrow)
         chart = images.render_card(b.chart.model_dump(), f"Week {digest['week']} · PPR")
         row = {"slug": slug, "title": b.title[:140], "excerpt": b.description[:300], "body_md": b.markdown.strip()[:60000],
-               "tags": [t[:40] for t in b.tags][:8], "status": config.BLOG_STATUS, "author_name": config.BLOG_AUTHOR,
+               "tags": [t[:40] for t in b.tags][:8], "status": config.BLOG_STATUS, "author_name": config.BLOG_AUTHOR, "kind": "article",
                "published_at": dt.datetime.now(dt.timezone.utc).isoformat() if config.BLOG_STATUS == "published" else None}
         if config.DRY_RUN:
             OUT.mkdir(exist_ok=True)
@@ -179,6 +184,7 @@ def post_blog(digest: dict, slot: str, recent: list[dict], today: dt.date) -> No
         chart_url = db.upload_image(f"blog/{today.isoformat()}-{slug}-chart.png", chart)
         row["body_md"] = insert_image(row["body_md"], b.chart_after_heading, f"![{b.chart_alt}]({chart_url})")
         post_id, url = pub.blog_publish(row)
+        say(f"- blog: {seo.indexnow([url, config.SITE_URL + 'forum/'])}")
         db.log_post({**base, "status": "posted", "title": b.title, "body": b.description, "url": url, "external_id": post_id,
                      "image_url": row["cover_url"]})
         say(f"- blog: {'published' if config.BLOG_STATUS == 'published' else 'saved as a draft in /write/'}: {url}")
@@ -265,7 +271,8 @@ def main() -> None:
     only = {s.strip() for s in args.only.split(",") if s.strip()}
 
     today = dt.datetime.now(TZ).date()
-    digest = data.digest(data.fetch())
+    site_data = data.fetch()
+    digest = data.digest(site_data)
     recent = db.recent_posts()
     say(f"## Marketing run {today} · NFL Week {digest['week']} ({digest['phase']})" + (" · DRY RUN" if config.DRY_RUN else ""))
     plan = get_plan(digest, today, recent, args.replan)
@@ -281,7 +288,7 @@ def main() -> None:
         if platform == "blog":
             slot = blog_due(today) or (blog_slot_for(today) if args.force else None)
             if slot:
-                post_blog(digest, slot, recent, today)
+                post_blog(digest, slot, recent, today, site_data)
             else:
                 say("- blog: not due today")
             continue

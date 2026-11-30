@@ -149,7 +149,7 @@ def blog_publish(row: dict) -> tuple[str, str]:
             break
         row["slug"] = f"{base}-{n}"
     saved = db.insert_blog_post(row)
-    return saved["id"], f"{SITE_URL}blog/{saved['slug']}/"
+    return saved["id"], f"{SITE_URL}forum/{saved['slug']}/"
 
 
 # ------------------------------------------------------------------ connection check (reads only, never posts)

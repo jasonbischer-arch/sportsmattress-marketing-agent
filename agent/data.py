@@ -136,7 +136,7 @@ def digest(data: dict) -> dict:
         "site": SITE_URL,
         "links": {"matchups": SITE_URL + "qb/", "rb": SITE_URL + "rb/", "wr": SITE_URL + "wr/", "te": SITE_URL + "te/",
                   "start_sit": SITE_URL + "start-sit/", "trade": SITE_URL + "trade/", "players": SITE_URL + "players/",
-                  "schedule": SITE_URL + "schedule/", "teams": SITE_URL + "teams/", "blog": SITE_URL + "blog/"},
+                  "schedule": SITE_URL + "schedule/", "teams": SITE_URL + "teams/", "forum": SITE_URL + "forum/"},
         "rank_note": "opp_rank 32 = defense allows the MOST points at that position (great matchup); 1 = toughest.",
         "best_matchups": {pos: _matchups(data, pos)[:6] for pos in POSITIONS},
         "toughest_matchups": {pos: _matchups(data, pos)[-4:] for pos in POSITIONS},
